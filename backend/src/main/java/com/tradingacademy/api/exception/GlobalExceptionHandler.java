@@ -1,0 +1,124 @@
+package com.tradingacademy.api.exception;
+
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(EmailAlreadyUsedException.class)
+    public ResponseEntity<ApiError> handleEmailAlreadyUsed(
+            EmailAlreadyUsedException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                exception.getMessage(),
+                request,
+                Map.of()
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidation(
+            MethodArgumentNotValidException exception,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+
+        exception.getBindingResult()
+                .getFieldErrors()
+                .forEach(error -> fieldErrors.putIfAbsent(
+                        error.getField(),
+                        error.getDefaultMessage() != null
+                                ? error.getDefaultMessage()
+                                : "Valeur invalide"
+                ));
+
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Les données envoyées sont invalides.",
+                request,
+                fieldErrors
+        );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleInvalidJson(
+            HttpMessageNotReadableException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Corps JSON absent ou invalide. Vérifiez les types et le rôle fourni.",
+                request,
+                Map.of()
+        );
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrity(
+            DataIntegrityViolationException exception,
+            HttpServletRequest request
+    ) {
+        // Cas où deux requêtes créent le même e-mail simultanément.
+        if (isEmailUniqueViolation(exception)) {
+            return buildResponse(
+                    HttpStatus.CONFLICT,
+                    "Cette adresse e-mail est déjà utilisée.",
+                    request,
+                    Map.of()
+            );
+        }
+
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                "L'opération ne respecte pas une contrainte de données.",
+                request,
+                Map.of()
+        );
+    }
+
+    private boolean isEmailUniqueViolation(Throwable exception) {
+        Throwable cause = exception;
+
+        while (cause != null) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation) {
+                return "ux_users_email".equalsIgnoreCase(
+                        violation.getConstraintName()
+                );
+            }
+
+            cause = cause.getCause();
+        }
+
+        return false;
+    }
+
+    private ResponseEntity<ApiError> buildResponse(
+            HttpStatus status,
+            String message,
+            HttpServletRequest request,
+            Map<String, String> fieldErrors
+    ) {
+        ApiError error = new ApiError(
+                Instant.now(),
+                status.value(),
+                message,
+                request.getRequestURI(),
+                fieldErrors
+        );
+
+        return ResponseEntity.status(status).body(error);
+    }
+}
