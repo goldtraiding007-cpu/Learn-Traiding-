@@ -1,0 +1,137 @@
+<main class="invitation-page">
+  <section class="invitation-card">
+    <p class="brand">Trading Academy</p>
+
+    @if (completed()) {
+      <div data-testid="activation-success">
+        <div class="status-icon success-icon" aria-hidden="true">
+          ✓
+        </div>
+
+        <h1 id="activation-title">Compte activé</h1>
+
+        <p
+          id="activation-success-message"
+          class="message success"
+          role="status"
+        >
+          {{ successMessage() }}
+        </p>
+
+        <p>
+          Vous pouvez maintenant utiliser votre e-mail et votre
+          nouveau mot de passe pour vous connecter.
+        </p>
+      </div>
+    } @else if (invalidInvitation()) {
+      <div data-testid="invalid-invitation">
+        <h1>Invitation indisponible</h1>
+
+        <p
+          id="invitation-error"
+          class="message error"
+          role="alert"
+        >
+          {{ errorMessage() }}
+        </p>
+
+        <p>
+          Contactez votre administrateur pour obtenir une nouvelle
+          invitation.
+        </p>
+      </div>
+    } @else {
+      <h1>Activez votre compte</h1>
+
+      <p class="description">
+        Définissez votre mot de passe pour accéder à Trading Academy.
+      </p>
+
+      @if (errorMessage()) {
+        <p
+          id="activation-error"
+          class="message error"
+          role="alert"
+        >
+          {{ errorMessage() }}
+        </p>
+      }
+
+      <form
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        [attr.aria-busy]="submitting()"
+      >
+        <fieldset [disabled]="submitting()">
+          <div class="field">
+            <label for="password">Mot de passe</label>
+
+            <input
+              id="password"
+              data-testid="invitation-password"
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+              aria-describedby="password-help password-error"
+              [attr.aria-invalid]="passwordError() ? 'true' : null"
+            />
+
+            <small id="password-help" class="help">
+              Au moins 12 caractères, au maximum 72 octets UTF-8.
+              Certains caractères occupent plusieurs octets.
+            </small>
+
+            @if (passwordError()) {
+              <small
+                id="password-error"
+                class="field-error"
+                role="alert"
+              >
+                {{ passwordError() }}
+              </small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="confirm-password">
+              Confirmer le mot de passe
+            </label>
+
+            <input
+              id="confirm-password"
+              data-testid="invitation-confirm-password"
+              type="password"
+              formControlName="confirmPassword"
+              autocomplete="new-password"
+              aria-describedby="confirm-password-error"
+              [attr.aria-invalid]="confirmationError() ? 'true' : null"
+            />
+
+            @if (confirmationError()) {
+              <small
+                id="confirm-password-error"
+                class="field-error"
+                role="alert"
+              >
+                {{ confirmationError() }}
+              </small>
+            }
+          </div>
+
+          <button
+            id="activate-account-button"
+            data-testid="activate-account-button"
+            type="submit"
+            [disabled]="form.invalid || submitting()"
+          >
+            {{ submitting() ? 'Activation en cours…' : 'Activer mon compte' }}
+          </button>
+        </fieldset>
+      </form>
+
+      <p class="footer-note">
+        Votre lien d’invitation est personnel et utilisable une seule fois.
+      </p>
+    }
+  </section>
+</main>

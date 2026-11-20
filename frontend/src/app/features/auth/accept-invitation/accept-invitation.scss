@@ -1,0 +1,161 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  font-family: Arial, sans-serif;
+  color: #17233b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.invitation-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+  background: #f3f6fb;
+}
+
+.invitation-card {
+  width: 100%;
+  max-width: 480px;
+  padding: 32px;
+  background: white;
+  border: 1px solid #e1e7ef;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgb(23 35 59 / 6%);
+}
+
+.brand {
+  margin: 0 0 20px;
+  color: #3659d9;
+  font-weight: 700;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 26px;
+}
+
+p {
+  line-height: 1.6;
+}
+
+.description {
+  margin-bottom: 24px;
+  color: #64748b;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+}
+
+input:focus {
+  outline: 2px solid #b9c7ff;
+  border-color: #3659d9;
+}
+
+input[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+
+.help,
+.footer-note {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.field-error {
+  color: #b91c1c;
+  font-size: 12px;
+}
+
+button {
+  width: 100%;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #3659d9;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.message {
+  padding: 14px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  border-radius: 50%;
+  font-size: 28px;
+}
+
+.success-icon {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.footer-note {
+  margin-top: 24px;
+}
+
+@media (max-width: 480px) {
+  .invitation-card {
+    padding: 24px;
+  }
+
+  h1 {
+    font-size: 23px;
+  }
+}

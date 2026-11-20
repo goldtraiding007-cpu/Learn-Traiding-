@@ -1,6 +1,7 @@
 package com.tradingacademy.api.user.service;
 
 import com.tradingacademy.api.exception.EmailAlreadyUsedException;
+import com.tradingacademy.api.invitation.service.InvitationService;
 import com.tradingacademy.api.user.dto.CreateUserRequest;
 import com.tradingacademy.api.user.dto.UserResponse;
 import com.tradingacademy.api.user.entity.UserAccount;
@@ -17,9 +18,14 @@ import java.util.Locale;
 public class UserAccountService {
 
     private final UserAccountRepository userAccountRepository;
+    private final InvitationService invitationService;
 
-    public UserAccountService(UserAccountRepository userAccountRepository) {
+    public UserAccountService(
+            UserAccountRepository userAccountRepository,
+            InvitationService invitationService
+    ) {
         this.userAccountRepository = userAccountRepository;
+        this.invitationService = invitationService;
     }
 
     @Transactional
@@ -33,14 +39,18 @@ public class UserAccountService {
         }
 
         UserAccount user = new UserAccount();
+
         user.setFirstName(request.firstName().strip());
         user.setLastName(request.lastName().strip());
         user.setEmail(email);
         user.setRole(request.role());
         user.setStatus(AccountStatus.INVITED);
 
-        // Le mot de passe sera défini lors de l'acceptation de l'invitation.
-        UserAccount savedUser = userAccountRepository.saveAndFlush(user);
+        UserAccount savedUser =
+                userAccountRepository.saveAndFlush(user);
+
+        // Nouveau : crée l'invitation dans la même transaction.
+        invitationService.createInvitation(savedUser);
 
         return UserResponse.from(savedUser);
     }
