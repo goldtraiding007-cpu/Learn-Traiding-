@@ -9,13 +9,6 @@ export const routes: Routes = [
         .then(component => component.Login)
   },
   {
-    path: 'accept-invitation',
-    loadComponent: () =>
-      import(
-        './features/auth/accept-invitation/accept-invitation'
-      ).then(component => component.AcceptInvitation)
-  },
-  {
     path: 'forgot-password',
     loadComponent: () =>
       import('./features/auth/forgot-password/forgot-password')
@@ -28,20 +21,45 @@ export const routes: Routes = [
         .then(component => component.ResetPassword)
   },
   {
+    path: 'accept-invitation',
+    loadComponent: () =>
+      import('./features/auth/accept-invitation/accept-invitation')
+        .then(component => component.AcceptInvitation)
+  },
+
+  // Pages privées avec le layout et la navigation.
+  {
     path: '',
     loadComponent: () =>
       import('./features/layout/private-layout')
         .then(component => component.PrivateLayout),
 
+    canActivateChild: [authGuard],
+
     children: [
       {
         path: 'admin/users',
         canActivate: [authGuard],
-        data: { roles: ['ADMIN'] },
+        data: {
+          roles: ['ADMIN']
+        },
         loadComponent: () =>
           import('./features/admin/users/users')
             .then(component => component.Users)
       },
+
+      // US07 : gestion des formations.
+      {
+        path: 'management/formations',
+        canActivate: [authGuard],
+        data: {
+          roles: ['ADMIN', 'CONTENT_MANAGER']
+        },
+        loadComponent: () =>
+          import('./features/management/formations/formations')
+            .then(component => component.Formations)
+      },
+
       {
         path: 'content-manager',
         canActivate: [authGuard],
@@ -66,6 +84,7 @@ export const routes: Routes = [
       }
     ]
   },
+
   {
     path: '',
     pathMatch: 'full',

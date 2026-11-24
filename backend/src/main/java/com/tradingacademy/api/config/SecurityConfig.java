@@ -130,6 +130,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/client/**")
                         .hasRole("USER")
 
+                        .requestMatchers("/api/management/**")
+                        .hasAnyRole("ADMIN", "CONTENT_MANAGER")
+
                         .anyRequest()
                         .authenticated()
                 )

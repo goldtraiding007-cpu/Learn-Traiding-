@@ -1,13 +1,21 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
 import { finalize } from 'rxjs';
-
+import {
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet
+} from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-private-layout',
   standalone: true,
-  imports: [RouterOutlet],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive
+  ],
   templateUrl: './private-layout.html',
   styles: [`
     :host {
@@ -53,6 +61,28 @@ import { AuthService } from '../../core/services/auth.service';
     .error {
       padding: 12px 24px;
       color: #991b1b;
+    }
+
+    .private-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 24px;
+      background: white;
+      border-bottom: 1px solid #e1e7ef;
+    }
+
+    .private-nav a {
+      padding: 8px 12px;
+      border-radius: 6px;
+      color: #475569;
+      text-decoration: none;
+    }
+
+    .private-nav a.active {
+      background: #eaf0ff;
+      color: #2945a5;
+      font-weight: 600;
     }
   `]
 })

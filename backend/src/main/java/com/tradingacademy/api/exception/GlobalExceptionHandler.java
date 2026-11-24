@@ -244,4 +244,30 @@ public class GlobalExceptionHandler {
                 Map.of()
         );
     }
+
+    @ExceptionHandler(FormationNotFoundException.class)
+    public ResponseEntity<ApiError> handleFormationNotFound(
+            FormationNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.NOT_FOUND,
+                exception.getMessage(),
+                request,
+                Map.of()
+        );
+    }
+
+    @ExceptionHandler(FormationOperationNotAllowedException.class)
+    public ResponseEntity<ApiError> handleFormationOperationNotAllowed(
+            FormationOperationNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                exception.getMessage(),
+                request,
+                Map.of()
+        );
+    }
 }

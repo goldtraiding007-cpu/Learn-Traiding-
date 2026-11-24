@@ -20,6 +20,50 @@
   }
 </header>
 
+@if (auth.user(); as user) {
+  <nav class="private-nav" aria-label="Navigation principale">
+    @if (user.role === 'ADMIN') {
+      <a
+        routerLink="/admin/users"
+        routerLinkActive="active"
+      >
+        Comptes
+      </a>
+    }
+
+    @if (
+      user.role === 'ADMIN'
+      || user.role === 'CONTENT_MANAGER'
+    ) {
+      <a
+        id="nav-formations"
+        routerLink="/management/formations"
+        routerLinkActive="active"
+      >
+        Formations
+      </a>
+    }
+
+    @if (user.role === 'CONTENT_MANAGER') {
+      <a
+        routerLink="/content-manager"
+        routerLinkActive="active"
+      >
+        Accueil
+      </a>
+    }
+
+    @if (user.role === 'USER') {
+      <a
+        routerLink="/client"
+        routerLinkActive="active"
+      >
+        Mon espace
+      </a>
+    }
+  </nav>
+}
+
 @if (logoutError()) {
   <p class="error" role="alert">{{ logoutError() }}</p>
 }

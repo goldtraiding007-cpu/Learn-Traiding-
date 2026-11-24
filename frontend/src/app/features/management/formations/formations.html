@@ -1,0 +1,439 @@
+<!-- Page principale -->
+<div
+  class="background-content"
+  [class.is-blurred]="modalOpen()"
+  [attr.inert]="modalOpen() ? '' : null"
+>
+  <main class="page">
+    <header class="page-header">
+      <div>
+        <h1>Gestion des formations</h1>
+        <p>Créez et gérez les formations auxquelles vous avez accès.</p>
+      </div>
+
+      <button
+        id="add-formation"
+        type="button"
+        [disabled]="busy()"
+        (click)="openCreate()"
+      >
+        Ajouter une formation
+      </button>
+    </header>
+
+    @if (success()) {
+      <p id="formation-success" class="message success" role="status">
+        {{ success() }}
+      </p>
+    }
+
+    @if (error() && !modalOpen()) {
+      <p id="formation-page-error" class="message error" role="alert">
+        {{ error() }}
+      </p>
+    }
+
+    @if (working()) {
+      <p role="status">Opération en cours…</p>
+    }
+
+    <section class="card">
+      <div class="section-header">
+        <h2>Formations</h2>
+
+        <button
+          id="refresh-formations"
+          type="button"
+          class="secondary"
+          [disabled]="busy()"
+          (click)="loadFormations()"
+        >
+          Actualiser
+        </button>
+      </div>
+
+      @if (listError()) {
+        <p class="message error" role="alert">
+          {{ listError() }}
+        </p>
+      }
+
+      @if (loading()) {
+        <p role="status">Chargement des formations…</p>
+      } @else {
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Titre</th>
+                <th scope="col">Statut</th>
+                <th scope="col">Création</th>
+                <th scope="col">Dernière modification</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (formation of formations(); track formation.id) {
+                <tr [attr.data-formation-id]="formation.id">
+                  <td data-testid="formation-title">
+                    {{ formation.title }}
+                  </td>
+
+                  <td>
+                    <span
+                      class="badge"
+                      data-testid="formation-status"
+                      [attr.data-status]="formation.status"
+                      [class.published]="formation.status === 'PUBLISHED'"
+                      [class.archived]="formation.status === 'ARCHIVED'"
+                    >
+                      {{ statusLabel(formation.status) }}
+                    </span>
+                  </td>
+
+                  <td>
+                    {{ formation.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </td>
+
+                  <td>
+                    {{ formation.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </td>
+
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="secondary"
+                        data-testid="view-formation"
+                        [disabled]="busy()"
+                        (click)="viewFormation(formation.id)"
+                      >
+                        Consulter
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="edit-formation"
+                        [disabled]="busy() || formation.status === 'ARCHIVED'"
+                        (click)="editFormation(formation.id)"
+                      >
+                        Modifier
+                      </button>
+
+                      <button
+                        type="button"
+                        class="positive"
+                        data-testid="publish-formation"
+                        [disabled]="busy() || formation.status !== 'DRAFT'"
+                        (click)="askPublish(formation)"
+                      >
+                        Publier
+                      </button>
+
+                      <button
+                        type="button"
+                        class="danger"
+                        data-testid="archive-formation"
+                        [disabled]="busy() || formation.status === 'ARCHIVED'"
+                        (click)="askArchive(formation)"
+                      >
+                        Archiver
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5">
+                    Aucune formation disponible.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </main>
+</div>
+
+<!-- Création / Modification -->
+@if (formOpen()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <section
+      class="modal-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="formation-form-title"
+      data-testid="formation-form-modal"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2 id="formation-form-title">
+          {{ editingId() ? 'Modifier la formation' : 'Créer une formation' }}
+        </h2>
+
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Fermer"
+          [disabled]="busy()"
+          (click)="closeModal()"
+        >
+          ×
+        </button>
+      </header>
+
+      <div class="modal-body">
+        @if (!editingId()) {
+          <p>La formation sera créée en brouillon.</p>
+        }
+
+        @if (error()) {
+          <p class="message error" role="alert">
+            {{ error() }}
+          </p>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="saveFormation()">
+          <fieldset [disabled]="busy()">
+            <div class="field">
+              <label for="formation-title">Titre</label>
+
+              <input
+                id="formation-title"
+                formControlName="title"
+                maxlength="200"
+              />
+
+              @if (fieldError('title')) {
+                <small class="field-error">
+                  {{ fieldError('title') }}
+                </small>
+              }
+            </div>
+
+            <div class="field">
+              <label for="formation-description">Description</label>
+
+              <textarea
+                id="formation-description"
+                formControlName="description"
+                rows="7"
+                maxlength="10000"
+              ></textarea>
+
+              @if (fieldError('description')) {
+                <small class="field-error">
+                  {{ fieldError('description') }}
+                </small>
+              }
+            </div>
+
+            <footer class="modal-footer">
+              <button
+                type="button"
+                class="secondary"
+                [disabled]="busy()"
+                (click)="closeModal()"
+              >
+                Annuler
+              </button>
+
+              <button
+                id="save-formation"
+                type="submit"
+                [disabled]="form.invalid || busy()"
+              >
+                {{
+                  working()
+                    ? 'Enregistrement…'
+                    : editingId()
+                      ? 'Enregistrer'
+                      : 'Créer la formation'
+                }}
+              </button>
+            </footer>
+          </fieldset>
+        </form>
+      </div>
+    </section>
+  </div>
+}
+
+<!-- Consultation -->
+@if (selectedFormation(); as formation) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <section
+      class="modal-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="formation-details-title"
+      data-testid="formation-details-modal"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2 id="formation-details-title">Détails de la formation</h2>
+
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Fermer"
+          (click)="closeModal()"
+        >
+          ×
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <dl class="details">
+          <div>
+            <dt>Titre</dt>
+            <dd data-testid="detail-formation-title">
+              {{ formation.title }}
+            </dd>
+          </div>
+
+          <div>
+            <dt>Description</dt>
+            <dd class="description">
+              {{ formation.description || 'Aucune description.' }}
+            </dd>
+          </div>
+
+          <div>
+            <dt>Statut</dt>
+            <dd data-testid="detail-formation-status">
+              {{ statusLabel(formation.status) }}
+            </dd>
+          </div>
+
+          <div>
+            <dt>Création</dt>
+            <dd>
+              {{ formation.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+            </dd>
+          </div>
+
+          <div>
+            <dt>Dernière modification</dt>
+            <dd>
+              {{ formation.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+            </dd>
+          </div>
+
+          <div>
+            <dt>Publication</dt>
+            <dd>
+              @if (formation.publishedAt) {
+                {{ formation.publishedAt | date: 'dd/MM/yyyy HH:mm' }}
+              } @else {
+                Non publiée
+              }
+            </dd>
+          </div>
+
+          <div>
+            <dt>Archivage</dt>
+            <dd>
+              @if (formation.archivedAt) {
+                {{ formation.archivedAt | date: 'dd/MM/yyyy HH:mm' }}
+              } @else {
+                Non archivée
+              }
+            </dd>
+          </div>
+        </dl>
+
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="secondary"
+            (click)="closeModal()"
+          >
+            Fermer
+          </button>
+        </footer>
+      </div>
+    </section>
+  </div>
+}
+
+<!-- Confirmation Publication / Archivage -->
+@if (confirmation(); as confirmation) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <section
+      class="modal-panel modal-small"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="formation-confirm-title"
+      data-testid="formation-confirmation-modal"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-header">
+        <h2 id="formation-confirm-title">
+          {{
+            confirmation.action === 'publish'
+              ? 'Publier la formation'
+              : 'Archiver la formation'
+          }}
+        </h2>
+
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Fermer"
+          [disabled]="busy()"
+          (click)="closeModal()"
+        >
+          ×
+        </button>
+      </header>
+
+      <div class="modal-body">
+        @if (error()) {
+          <p class="message error" role="alert">
+            {{ error() }}
+          </p>
+        }
+
+        <p>
+          Voulez-vous
+          {{ confirmation.action === 'publish' ? 'publier' : 'archiver' }}
+          la formation
+          <strong>{{ confirmation.formation.title }}</strong> ?
+        </p>
+
+        @if (confirmation.action === 'archive') {
+          <p>
+            Les données seront conservées. La formation ne pourra plus
+            être modifiée ni publiée.
+          </p>
+        }
+
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="secondary"
+            [disabled]="busy()"
+            (click)="closeModal()"
+          >
+            Annuler
+          </button>
+
+          <button
+            type="button"
+            data-testid="confirm-formation-action"
+            [class.danger]="confirmation.action === 'archive'"
+            [class.positive]="confirmation.action === 'publish'"
+            [disabled]="busy()"
+            (click)="confirmAction()"
+          >
+            {{ working() ? 'Traitement…' : 'Confirmer' }}
+          </button>
+        </footer>
+      </div>
+    </section>
+  </div>
+}
