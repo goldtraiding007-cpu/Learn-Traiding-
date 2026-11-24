@@ -1,6 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  HostListener,
+  inject,
+  OnInit,
+  signal
+} from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -12,11 +19,14 @@ import {
 import { finalize } from 'rxjs';
 
 import {
-  ApiError,
   Role,
   UserResponse
 } from '../../../core/models/user.model';
 import { UserService } from '../../../core/services/user.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { AuthStateService } from '../../../core/services/auth-state.service';
+
+type FieldName = 'firstName' | 'lastName' | 'email' | 'role';
 
 const notBlank: ValidatorFn = (
   control: AbstractControl
@@ -34,21 +44,42 @@ const notBlank: ValidatorFn = (
   templateUrl: './users.html',
   styleUrl: './users.scss'
 })
-export class Users {
+export class Users implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly userService = inject(UserService);
+  private readonly auth = inject(AuthService);
+  private readonly authState = inject(AuthStateService);
 
   readonly users = signal<UserResponse[]>([]);
-  readonly authenticated = signal(false);
-  readonly loading = signal(false);
-  readonly saving = signal(false);
 
-  readonly authError = signal('');
-  readonly listError = signal('');
-  readonly createError = signal('');
+  readonly loading = signal(false);
+  readonly working = signal(false);
+
+  readonly busy = computed(
+    () => this.loading() || this.working()
+  );
+
   readonly success = signal('');
+  readonly error = signal('');
+  readonly listError = signal('');
 
   readonly serverErrors = signal<Record<string, string>>({});
+
+  readonly formOpen = signal(false);
+  readonly editingId = signal<string | null>(null);
+  readonly selectedUser = signal<UserResponse | null>(null);
+  readonly pendingDisable = signal<UserResponse | null>(null);
+
+  readonly modalOpen = computed(
+    () => this.formOpen()
+      || this.selectedUser() !== null
+      || this.pendingDisable() !== null
+  );
+
+  readonly editingOwnAccount = computed(
+    () => this.editingId() !== null
+      && this.editingId() === this.auth.user()?.id
+  );
 
   readonly roles: Role[] = [
     'ADMIN',
@@ -56,154 +87,308 @@ export class Users {
     'USER'
   ];
 
-  readonly authForm = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', Validators.required]
-  });
-
   readonly userForm = this.fb.nonNullable.group({
     firstName: ['', [
       Validators.required,
       notBlank,
       Validators.maxLength(100)
     ]],
+
     lastName: ['', [
       Validators.required,
       notBlank,
       Validators.maxLength(100)
     ]],
+
     email: ['', [
       Validators.required,
       Validators.email,
       Validators.maxLength(254)
     ]],
+
     role: this.fb.nonNullable.control<Role>(
       'USER',
       Validators.required
     )
   });
 
-  connect(): void {
-    if (this.loading()) {
-      return;
-    }
-
-    if (this.authForm.invalid) {
-      this.authForm.markAllAsTouched();
-      return;
-    }
-
-    const { email, password } = this.authForm.getRawValue();
-
-    this.userService.setCredentials(email, password);
-
-    this.authError.set('');
-    this.loading.set(true);
-
-    this.userService.getUsers()
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: users => {
-          this.users.set(users);
-          this.authenticated.set(true);
-          this.authForm.reset();
-        },
-        error: (error: HttpErrorResponse) => {
-          this.userService.clearCredentials();
-          this.authError.set(this.errorMessage(error));
-        }
-      });
+  ngOnInit(): void {
+    this.loadUsers();
   }
 
-  disconnect(): void {
-    if (this.loading() || this.saving()) {
+  @HostListener('document:keydown.escape')
+  closeOnEscape(): void {
+    if (this.busy()) {
       return;
     }
 
-    this.userService.clearCredentials();
-    this.authenticated.set(false);
-    this.users.set([]);
+    if (this.pendingDisable()) {
+      this.cancelDisable();
+    } else if (this.selectedUser()) {
+      this.closeDetails();
+    } else if (this.formOpen()) {
+      this.closeForm();
+    }
+  }
 
-    this.authForm.reset();
-    this.userForm.reset();
-
-    this.authError.set('');
-    this.listError.set('');
-    this.createError.set('');
-    this.success.set('');
-    this.serverErrors.set({});
+  isOwnAccount(user: UserResponse): boolean {
+    return user.id === this.auth.user()?.id;
   }
 
   loadUsers(): void {
-    if (this.loading()) {
+    if (this.busy()) {
       return;
     }
 
-    this.loading.set(true);
-    this.listError.set('');
+    this.refreshList();
+  }
 
-    this.userService.getUsers()
-      .pipe(finalize(() => this.loading.set(false)))
+  // Ouvrir la modale de création.
+  openCreate(): void {
+    if (this.busy()) {
+      return;
+    }
+
+    this.clearMessages();
+    this.resetEditor();
+
+    this.selectedUser.set(null);
+    this.pendingDisable.set(null);
+    this.formOpen.set(true);
+  }
+
+  // Fermer la modale Ajouter / Modifier.
+  closeForm(): void {
+    if (this.busy()) {
+      return;
+    }
+
+    this.formOpen.set(false);
+    this.resetEditor();
+    this.clearMessages();
+  }
+
+  cancelEdit(): void {
+    this.closeForm();
+  }
+
+  // Charger puis afficher les détails.
+  viewUser(id: string): void {
+    if (this.busy()) {
+      return;
+    }
+
+    this.clearMessages();
+    this.resetEditor();
+
+    this.formOpen.set(false);
+    this.selectedUser.set(null);
+    this.pendingDisable.set(null);
+    this.working.set(true);
+
+    this.userService.getUserById(id)
+      .pipe(
+        finalize(() => this.working.set(false))
+      )
       .subscribe({
-        next: users => this.users.set(users),
+        next: user => {
+          this.selectedUser.set(user);
+        },
+
         error: (error: HttpErrorResponse) => {
-          this.listError.set(this.errorMessage(error));
+          this.handleError(error);
         }
       });
   }
 
-  createUser(): void {
-    if (this.saving()) {
+  closeDetails(): void {
+    if (this.busy()) {
       return;
     }
 
-    this.success.set('');
-    this.createError.set('');
-    this.serverErrors.set({});
+    this.selectedUser.set(null);
+    this.clearMessages();
+  }
+
+  // Charger le compte puis ouvrir la modale de modification.
+  editUser(id: string): void {
+    if (this.busy()) {
+      return;
+    }
+
+    this.clearMessages();
+    this.resetEditor();
+
+    this.formOpen.set(false);
+    this.selectedUser.set(null);
+    this.pendingDisable.set(null);
+    this.working.set(true);
+
+    this.userService.getUserById(id)
+      .pipe(
+        finalize(() => this.working.set(false))
+      )
+      .subscribe({
+        next: user => {
+          this.editingId.set(user.id);
+
+          this.userForm.reset({
+            firstName: user.firstName,
+            lastName: user.lastName,
+            email: user.email,
+            role: user.role
+          });
+
+          if (this.isOwnAccount(user)) {
+            this.userForm.controls.role.disable();
+          }
+
+          this.formOpen.set(true);
+        },
+
+        error: (error: HttpErrorResponse) => {
+          this.handleError(error);
+        }
+      });
+  }
+
+  // Création ou modification selon editingId.
+  saveUser(): void {
+    if (this.busy() || !this.formOpen()) {
+      return;
+    }
+
+    this.clearMessages();
 
     if (this.userForm.invalid) {
       this.userForm.markAllAsTouched();
       return;
     }
 
+    // getRawValue inclut le rôle même si son champ est désactivé.
     const values = this.userForm.getRawValue();
+    const id = this.editingId();
 
-    const request = {
-      firstName: values.firstName.trim(),
-      lastName: values.lastName.trim(),
-      email: values.email.trim().toLowerCase(),
-      role: values.role
-    };
+    const operation$ = id
+      ? this.userService.updateUser(id, {
+          firstName: values.firstName.trim(),
+          lastName: values.lastName.trim(),
+          role: values.role
+        })
+      : this.userService.createUser({
+          firstName: values.firstName.trim(),
+          lastName: values.lastName.trim(),
+          email: values.email.trim().toLowerCase(),
+          role: values.role
+        });
 
-    this.saving.set(true);
+    this.working.set(true);
 
-    this.userService.createUser(request)
-      .pipe(finalize(() => this.saving.set(false)))
+    operation$
+      .pipe(
+        finalize(() => this.working.set(false))
+      )
       .subscribe({
-        next: () => {
-          this.userForm.reset();
-          this.success.set('Compte créé avec succès.');
-          this.loadUsers();
-        },
-        error: (error: HttpErrorResponse) => {
-          const body = error.error as Partial<ApiError> | null;
-
-          if (error.status === 400 && body?.fieldErrors) {
-            this.serverErrors.set(body.fieldErrors);
+        next: savedUser => {
+          if (this.isOwnAccount(savedUser)) {
+            this.authState.setUser({
+              id: savedUser.id,
+              firstName: savedUser.firstName,
+              lastName: savedUser.lastName,
+              email: savedUser.email,
+              role: savedUser.role
+            });
           }
 
-          this.createError.set(this.errorMessage(error));
+          this.replaceUserInList(savedUser);
+
+          this.formOpen.set(false);
+          this.selectedUser.set(null);
+          this.pendingDisable.set(null);
+
+          this.resetEditor();
+
+          this.success.set(
+            id
+              ? 'Compte modifié avec succès.'
+              : 'Compte créé avec succès.'
+          );
+        },
+
+        error: (error: HttpErrorResponse) => {
+          // La modale reste ouverte pour corriger les données.
+          this.handleError(error);
         }
       });
   }
 
-  fieldError(
-    name: 'firstName' | 'lastName' | 'email' | 'role'
-  ): string {
-    const serverError = this.serverErrors()[name];
+  // Ouvrir la confirmation de désactivation.
+  askDisable(user: UserResponse): void {
+    if (
+      this.busy()
+      || this.isOwnAccount(user)
+      || user.status === 'DISABLED'
+    ) {
+      return;
+    }
 
-    if (serverError) {
-      return serverError;
+    this.clearMessages();
+    this.resetEditor();
+
+    this.formOpen.set(false);
+    this.selectedUser.set(null);
+    this.pendingDisable.set(user);
+  }
+
+  cancelDisable(): void {
+    if (this.busy()) {
+      return;
+    }
+
+    this.pendingDisable.set(null);
+    this.clearMessages();
+  }
+
+  confirmDisable(): void {
+    const user = this.pendingDisable();
+
+    if (
+      !user
+      || this.busy()
+      || this.isOwnAccount(user)
+      || user.status === 'DISABLED'
+    ) {
+      return;
+    }
+
+    this.clearMessages();
+    this.working.set(true);
+
+    this.userService.disableUser(user.id)
+      .pipe(
+        finalize(() => this.working.set(false))
+      )
+      .subscribe({
+        next: disabledUser => {
+          this.replaceUserInList(disabledUser);
+          this.pendingDisable.set(null);
+
+          this.success.set(
+            'Compte désactivé avec succès.'
+          );
+        },
+
+        error: (error: HttpErrorResponse) => {
+          this.handleError(error);
+        }
+      });
+  }
+
+  fieldError(name: FieldName): string {
+    const backendError = this.serverErrors()[name];
+
+    if (backendError) {
+      return backendError;
     }
 
     const control = this.userForm.controls[name];
@@ -212,7 +397,10 @@ export class Users {
       return '';
     }
 
-    if (control.hasError('required') || control.hasError('blank')) {
+    if (
+      control.hasError('required')
+      || control.hasError('blank')
+    ) {
       return 'Ce champ est obligatoire.';
     }
 
@@ -227,18 +415,102 @@ export class Users {
     return 'Valeur invalide.';
   }
 
+  private refreshList(): void {
+    this.loading.set(true);
+    this.listError.set('');
+
+    this.userService.getUsers()
+      .pipe(
+        finalize(() => this.loading.set(false))
+      )
+      .subscribe({
+        next: users => {
+          this.users.set(users);
+        },
+
+        error: (error: HttpErrorResponse) => {
+          this.listError.set(this.errorMessage(error));
+        }
+      });
+  }
+
+  private replaceUserInList(user: UserResponse): void {
+    this.users.update(users => {
+      const exists = users.some(
+        current => current.id === user.id
+      );
+
+      return exists
+        ? users.map(current =>
+            current.id === user.id ? user : current
+          )
+        : [user, ...users];
+    });
+  }
+
+  private resetEditor(): void {
+    this.editingId.set(null);
+
+    this.userForm.controls.role.enable({
+      emitEvent: false
+    });
+
+    this.userForm.reset({
+      firstName: '',
+      lastName: '',
+      email: '',
+      role: 'USER'
+    });
+
+    this.serverErrors.set({});
+  }
+
+  private clearMessages(): void {
+    this.error.set('');
+    this.success.set('');
+    this.serverErrors.set({});
+  }
+
+  private handleError(error: HttpErrorResponse): void {
+    if (error.status === 400) {
+      this.serverErrors.set(
+        error.error?.fieldErrors ?? {}
+      );
+    }
+
+    this.error.set(this.errorMessage(error));
+
+    if (error.status === 404) {
+      this.formOpen.set(false);
+      this.selectedUser.set(null);
+      this.pendingDisable.set(null);
+
+      this.resetEditor();
+      this.refreshList();
+    }
+  }
+
   private errorMessage(error: HttpErrorResponse): string {
     switch (error.status) {
       case 0:
         return 'Impossible de contacter le serveur.';
+
       case 400:
-        return 'Vérifiez les données du formulaire.';
+        return 'Vérifiez les données envoyées.';
+
       case 401:
-        return 'Authentification requise ou identifiants invalides.';
+        return 'Votre session a expiré. Reconnectez-vous.';
+
       case 403:
-        return 'Accès refusé. Vérifiez le rôle ADMIN et la configuration CSRF.';
+        return 'Accès refusé ou jeton CSRF invalide.';
+
+      case 404:
+        return "Le compte demandé n'existe plus.";
+
       case 409:
-        return error.error?.message ?? 'Conflit avec un compte existant.';
+        return error.error?.message
+          ?? "Cette opération n'est pas autorisée.";
+
       default:
         return 'Une erreur est survenue. Réessayez.';
     }

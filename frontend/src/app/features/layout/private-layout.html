@@ -1,0 +1,27 @@
+<header>
+  <strong>Trading Academy</strong>
+
+  @if (auth.user(); as user) {
+    <div class="profile">
+      <span id="connected-user">
+        {{ user.firstName }} {{ user.lastName }}
+        — {{ user.role }}
+      </span>
+
+      <button
+        id="logout-button"
+        type="button"
+        [disabled]="loggingOut()"
+        (click)="logout()"
+      >
+        {{ loggingOut() ? 'Déconnexion…' : 'Se déconnecter' }}
+      </button>
+    </div>
+  }
+</header>
+
+@if (logoutError()) {
+  <p class="error" role="alert">{{ logoutError() }}</p>
+}
+
+<router-outlet />

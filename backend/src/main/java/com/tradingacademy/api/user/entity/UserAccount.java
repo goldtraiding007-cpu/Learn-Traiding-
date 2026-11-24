@@ -41,6 +41,9 @@ public class UserAccount {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "credentials_version", nullable = false)
+    private long credentialsVersion = 0;
+
     public UserAccount() {
     }
 
@@ -113,5 +116,13 @@ public class UserAccount {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public long getCredentialsVersion() {
+        return credentialsVersion;
+    }
+
+    public void incrementCredentialsVersion() {
+        credentialsVersion++;
     }
 }

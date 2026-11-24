@@ -9,6 +9,12 @@ export interface CreateUserRequest {
   role: Role;
 }
 
+export interface UpdateUserRequest {
+  firstName: string;
+  lastName: string;
+  role: Role;
+}
+
 export interface UserResponse {
   id: string;
   firstName: string;
