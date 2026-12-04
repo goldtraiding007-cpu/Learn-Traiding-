@@ -1,0 +1,222 @@
+<dialog
+  #dialog
+  aria-labelledby="assignments-title"
+  (cancel)="onCancel($event)"
+>
+  <header class="modal-header">
+    <div>
+      <h2 id="assignments-title">Affectations</h2>
+      <p>{{ formation.title }}</p>
+    </div>
+
+    <button
+      type="button"
+      class="close-button"
+      aria-label="Fermer"
+      [disabled]="busy()"
+      (click)="close()"
+    >
+      ×
+    </button>
+  </header>
+
+  <div class="modal-body">
+    @if (success()) {
+      <p
+        id="assignment-success"
+        class="message success"
+        role="status"
+      >
+        {{ success() }}
+      </p>
+    }
+
+    @if (error()) {
+      <p
+        id="assignment-error"
+        class="message error"
+        role="alert"
+      >
+        {{ error() }}
+      </p>
+    }
+
+    @if (archived) {
+      <p class="message info">
+        Cette formation est archivée.
+        Les affectations sont disponibles en lecture seule.
+      </p>
+    }
+
+    <div class="section-header">
+      <h3>Content Managers affectés</h3>
+
+      <button
+        type="button"
+        class="secondary"
+        data-testid="refresh-assignments"
+        [disabled]="busy()"
+        (click)="load()"
+      >
+        Actualiser
+      </button>
+    </div>
+
+    @if (loading()) {
+      <p role="status">Chargement des affectations…</p>
+    } @else if (!loadFailed()) {
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Compte</th>
+              <th scope="col">Rôle / Statut</th>
+              <th scope="col">Affectation</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (assignment of assignments(); track assignment.id) {
+              <tr [attr.data-user-id]="assignment.userId">
+                <td>
+                  <strong>
+                    {{ assignment.firstName }} {{ assignment.lastName }}
+                  </strong>
+                  <small>{{ assignment.email }}</small>
+                </td>
+
+                <td>
+                  <span>{{ assignment.role }}</span>
+                  <small>{{ assignment.status }}</small>
+
+                  @if (
+                    assignment.role !== 'CONTENT_MANAGER'
+                    || assignment.status !== 'ACTIVE'
+                  ) {
+                    <small class="warning">
+                      Ce compte ne remplit plus les conditions
+                      d’un Content Manager actif.
+                    </small>
+                  }
+                </td>
+
+                <td>
+                  {{ assignment.assignedAt | date: 'dd/MM/yyyy HH:mm' }}
+                </td>
+
+                <td>
+                  <button
+                    type="button"
+                    class="danger"
+                    data-testid="remove-assignment"
+                    [disabled]="busy() || archived"
+                    (click)="askRemove(assignment)"
+                  >
+                    Retirer
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">Aucun Content Manager affecté.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (pendingRemoval(); as assignment) {
+        <section
+          class="confirmation"
+          data-testid="remove-assignment-confirmation"
+          aria-labelledby="remove-assignment-title"
+        >
+          <h3 id="remove-assignment-title">Retirer cette affectation ?</h3>
+
+          <p>
+            <strong>
+              {{ assignment.firstName }} {{ assignment.lastName }}
+            </strong>
+            perdra son accès à cette formation.
+          </p>
+
+          <div class="actions">
+            <button
+              type="button"
+              class="secondary"
+              data-testid="cancel-remove-assignment"
+              [disabled]="busy()"
+              (click)="cancelRemoval()"
+            >
+              Annuler
+            </button>
+
+            <button
+              type="button"
+              class="danger"
+              data-testid="confirm-remove-assignment"
+              [disabled]="busy()"
+              (click)="confirmRemoval()"
+            >
+              {{ working() ? 'Traitement…' : 'Confirmer le retrait' }}
+            </button>
+          </div>
+        </section>
+      }
+
+      @if (!archived) {
+        <section class="assign-section">
+          <h3>Ajouter un Content Manager</h3>
+
+          @if (availableManagers().length > 0) {
+            <form [formGroup]="form" (ngSubmit)="assign()">
+              <fieldset [disabled]="busy()">
+                <label for="assignment-manager">
+                  Content Manager actif
+                </label>
+
+                <select
+                  id="assignment-manager"
+                  formControlName="userId"
+                >
+                  <option value="">Sélectionner un compte</option>
+
+                  @for (manager of availableManagers(); track manager.id) {
+                    <option [value]="manager.id">
+                      {{ manager.firstName }} {{ manager.lastName }}
+                      — {{ manager.email }}
+                    </option>
+                  }
+                </select>
+
+                <button
+                  id="assign-manager-button"
+                  type="submit"
+                  [disabled]="form.invalid || busy()"
+                >
+                  {{ working() ? 'Traitement…' : 'Attribuer' }}
+                </button>
+              </fieldset>
+            </form>
+          } @else {
+            <p>
+              Aucun autre Content Manager actif n’est disponible.
+            </p>
+          }
+        </section>
+      }
+    }
+  </div>
+
+  <footer class="modal-footer">
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="busy()"
+      (click)="close()"
+    >
+      Fermer
+    </button>
+  </footer>
+</dialog>

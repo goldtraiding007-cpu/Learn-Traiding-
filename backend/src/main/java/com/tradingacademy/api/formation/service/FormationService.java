@@ -103,7 +103,7 @@ public class FormationService {
         UserAccount actor = findManager(currentUserEmail);
 
         Formation formation = formations.findById(id)
-                .orElseThrow(FormationNotFoundException::new);
+                .orElseThrow(() -> new FormationNotFoundException(id));
 
         checkAccess(actor, formation);
 
@@ -189,7 +189,7 @@ public class FormationService {
 
     private Formation findForUpdate(UUID id) {
         return formations.findByIdForUpdate(id)
-                .orElseThrow(FormationNotFoundException::new);
+                .orElseThrow(() -> new FormationNotFoundException(id));
     }
 
     private UserAccount findManager(String email) {

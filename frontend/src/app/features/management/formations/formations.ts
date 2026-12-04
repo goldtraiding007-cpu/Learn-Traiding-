@@ -19,6 +19,15 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
+import { AuthService } from '../../../core/services/auth.service';
+import { Router } from '@angular/router';
+import { FormationRequirements } from '../formation-requirements/formation-requirements';
+import {
+  FormationRequirementsResponse,
+} from '../../../core/models/formation-requirements.model';
+import {
+  FormationAssignments
+} from '../formation-assignments/formation-assignments';
 
 import {
   FormationResponse,
@@ -44,7 +53,12 @@ const notBlank: ValidatorFn = (
 @Component({
   selector: 'app-formations',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [
+    ReactiveFormsModule,
+    DatePipe,
+    FormationAssignments,
+    FormationRequirements,
+  ],
   templateUrl: './formations.html',
   styleUrl: './formations.scss'
 })
@@ -52,6 +66,8 @@ export class Formations implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(FormationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   readonly formations = signal<FormationResponse[]>([]);
 
@@ -65,13 +81,21 @@ export class Formations implements OnInit {
   readonly formOpen = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly selectedFormation = signal<FormationResponse | null>(null);
-
+  readonly requirementsFormation =
+    signal<FormationResponse | null>(null);
   readonly confirmation = signal<FormationConfirmation | null>(null);
+  readonly assignmentsFormation = signal<FormationResponse | null>(null);
+  readonly isAdmin = computed(
+    () => this.auth.user()?.role === 'ADMIN'
+  );
 
   readonly modalOpen = computed(
-    () => this.formOpen()
-      || this.selectedFormation() !== null
-      || this.confirmation() !== null
+    () =>
+      this.formOpen() ||
+      this.selectedFormation() !== null ||
+      this.confirmation() !== null ||
+      this.assignmentsFormation() !== null ||
+      this.requirementsFormation() !== null,
   );
 
   readonly success = signal('');
@@ -96,9 +120,28 @@ export class Formations implements OnInit {
     this.loadFormations();
   }
 
-  @HostListener('document:keydown.escape')
+ @HostListener('document:keydown.escape')
   closeOnEscape(): void {
+    if (
+      this.assignmentsFormation() ||
+      this.requirementsFormation()
+    ) {
+      return;
+    }
+
     this.closeModal();
+  }
+
+  openModules(formation: FormationResponse): void {
+    if (this.busy()) {
+      return;
+    }
+
+    void this.router.navigate([
+      '/management/formations',
+      formation.id,
+      'modules',
+    ]);
   }
 
   statusLabel(status: FormationStatus): string {
@@ -384,6 +427,8 @@ export class Formations implements OnInit {
     this.editingId.set(null);
     this.selectedFormation.set(null);
     this.confirmation.set(null);
+    this.assignmentsFormation.set(null);
+    this.requirementsFormation.set(null);
 
     this.form.reset({
       title: '',
@@ -437,5 +482,45 @@ export class Formations implements OnInit {
       default:
         return 'Une erreur est survenue. Réessayez.';
     }
+  }
+
+   
+  openAssignments(formation: FormationResponse): void {
+    if (this.busy() || !this.isAdmin()) {
+      return;
+    }
+
+    this.clearMessages();
+    this.resetPanels();
+
+    this.assignmentsFormation.set(formation);
+  }
+
+  closeAssignments(): void {
+    this.assignmentsFormation.set(null);
+  }
+
+  openRequirements(formation: FormationResponse): void {
+    if (this.busy()) {
+      return;
+    }
+
+    this.clearMessages();
+    this.resetPanels();
+    this.requirementsFormation.set(formation);
+  }
+
+  closeRequirements(): void {
+    this.requirementsFormation.set(null);
+  }
+
+  onRequirementsSaved(
+    response: FormationRequirementsResponse,
+  ): void {
+    this.requirementsFormation.set(null);
+
+    // Recharger pour récupérer aussi updatedAt et les autres
+    // informations renvoyées par FormationResponse.
+    this.loadFormations();
   }
 }

@@ -1,4 +1,11 @@
 package com.tradingacademy.api.exception;
 
-public class AssignmentOperationNotAllowedException {
+public class AssignmentOperationNotAllowedException
+        extends RuntimeException {
+
+    public AssignmentOperationNotAllowedException(
+            String message
+    ) {
+        super(message);
+    }
 }

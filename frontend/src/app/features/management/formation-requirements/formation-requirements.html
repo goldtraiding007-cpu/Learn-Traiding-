@@ -1,0 +1,226 @@
+<dialog
+  #requirementsDialog
+  class="requirements-dialog"
+  aria-labelledby="requirements-title"
+  (cancel)="onDialogCancel($event)"
+>
+  <header class="modal-header">
+    <div>
+      <h2 id="requirements-title">Niveau et prérequis</h2>
+
+      <p data-testid="requirements-formation-title">
+        {{ formation.title }}
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="close-button"
+      aria-label="Fermer la fenêtre"
+      [disabled]="working()"
+      (click)="close()"
+    >
+      ×
+    </button>
+  </header>
+
+  <div class="modal-body">
+    @if (error()) {
+      <p
+        id="requirements-error"
+        class="message error"
+        role="alert"
+      >
+        {{ error() }}
+      </p>
+    }
+
+    @if (archived) {
+      <p class="message info">
+        Cette formation est archivée.
+        Sa configuration est consultable en lecture seule.
+      </p>
+    }
+
+    @if (loading()) {
+      <p role="status">Chargement de la configuration…</p>
+    } @else if (loadFailed()) {
+      <button
+        type="button"
+        class="secondary"
+        (click)="load()"
+      >
+        Réessayer
+      </button>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="field">
+          <label for="formation-level">Niveau de la formation</label>
+
+          @if (archived) {
+            <p
+              class="readonly-value"
+              data-testid="readonly-formation-level"
+            >
+              {{ currentLevel() }}
+            </p>
+          } @else {
+            <fieldset [disabled]="busy()">
+              <select
+                id="formation-level"
+                formControlName="level"
+                (change)="onLevelChange()"
+              >
+                @for (level of levels; track level) {
+                  <option [value]="level">{{ level }}</option>
+                }
+              </select>
+            </fieldset>
+          }
+
+          <p class="hint">
+            Un prérequis doit avoir un niveau strictement inférieur.
+          </p>
+        </div>
+
+        <section class="prerequisites-section">
+          <div class="section-header">
+            <h3>Formations prérequises</h3>
+
+            <span class="selection-count">
+              {{ selectedIds().length }} sélectionnée(s)
+            </span>
+          </div>
+
+          <p class="hint">
+            L’apprenant devra terminer toutes les formations
+            sélectionnées avant d’accéder à cette formation.
+          </p>
+
+          @if (currentLevel() === 'N1') {
+            <p class="message info">
+              Une formation N1 ne peut pas avoir de prérequis.
+            </p>
+          }
+
+          @if (incompatibleSelections().length > 0) {
+            <p
+              class="message warning"
+              data-testid="incompatible-prerequisites"
+              role="alert"
+            >
+              Certains prérequis ne sont pas compatibles avec
+              le niveau choisi. Décochez-les avant d’enregistrer.
+            </p>
+          }
+
+          @if (optionsError()) {
+            <p class="message error" role="alert">
+              {{ optionsError() }}
+            </p>
+
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="busy()"
+              (click)="retryOptions()"
+            >
+              Recharger les choix
+            </button>
+          }
+
+          @if (optionsLoading()) {
+            <p role="status">Chargement des formations disponibles…</p>
+          }
+
+          <div class="prerequisite-list">
+            @for (option of displayedOptions(); track option.id) {
+              <label
+                class="prerequisite-item"
+                [class.incompatible]="isIncompatible(option)"
+                [attr.data-prerequisite-id]="option.id"
+              >
+                <input
+                  type="checkbox"
+                  [checked]="isSelected(option.id)"
+                  [disabled]="
+                    archived ||
+                    busy() ||
+                    optionsFailed() ||
+                    (isIncompatible(option) && !isSelected(option.id))
+                  "
+                  (change)="togglePrerequisite(option, $event)"
+                />
+
+                <span class="prerequisite-content">
+                  <strong data-testid="prerequisite-title">
+                    {{ option.title }}
+                  </strong>
+
+                  <span class="prerequisite-meta">
+                    <span class="level-badge">
+                      {{ option.level }}
+                    </span>
+
+                    <span>{{ statusLabel(option.status) }}</span>
+                  </span>
+
+                  @if (isIncompatible(option)) {
+                    <span class="field-error">
+                      Le niveau du prérequis doit être inférieur
+                      à {{ currentLevel() }}.
+                    </span>
+                  }
+
+                  @if (option.status === 'ARCHIVED') {
+                    <span class="hint">
+                      Ancien prérequis archivé.
+                    </span>
+                  }
+                </span>
+              </label>
+            } @empty {
+              @if (!optionsLoading() && !optionsFailed()) {
+                <p class="empty-state">
+                  @if (archived) {
+                    Aucun prérequis défini.
+                  } @else if (currentLevel() === 'N1') {
+                    Aucun prérequis à sélectionner pour N1.
+                  } @else {
+                    Aucune formation compatible disponible.
+                  }
+                </p>
+              }
+            }
+          </div>
+        </section>
+
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="secondary"
+            [disabled]="working()"
+            (click)="close()"
+          >
+            {{ archived ? 'Fermer' : 'Annuler' }}
+          </button>
+
+          @if (!archived) {
+            <button
+              id="save-requirements"
+              type="submit"
+              [disabled]="
+                busy() ||
+                form.invalid ||
+                optionsFailed() ||
+                incompatibleSelections().length > 0
+              "
+            >
+              {{ working() ? 'Enregistrement…' : 'Enregistrer' }}
+            </button>
+          }
+        </footer>
+      </form>
+    }
+  </div>
+</dialog>

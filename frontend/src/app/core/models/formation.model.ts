@@ -1,3 +1,5 @@
+import type { FormationLevel } from './formation-requirements.model';
+
 export type FormationStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
 export interface FormationRequest {
@@ -10,6 +12,7 @@ export interface FormationResponse {
   title: string;
   description: string;
   status: FormationStatus;
+  level: FormationLevel;
   createdById: string;
   createdAt: string;
   updatedAt: string;

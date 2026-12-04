@@ -1,97 +1,93 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { PrivateLayout } from './features/layout/private-layout';
 
 export const routes: Routes = [
+  // Routes publiques
   {
     path: 'login',
     loadComponent: () =>
       import('./features/auth/login/login')
-        .then(component => component.Login)
-  },
-  {
-    path: 'forgot-password',
-    loadComponent: () =>
-      import('./features/auth/forgot-password/forgot-password')
-        .then(component => component.ForgotPassword)
-  },
-  {
-    path: 'reset-password',
-    loadComponent: () =>
-      import('./features/auth/reset-password/reset-password')
-        .then(component => component.ResetPassword)
+        .then(component => component.Login),
   },
   {
     path: 'accept-invitation',
     loadComponent: () =>
       import('./features/auth/accept-invitation/accept-invitation')
-        .then(component => component.AcceptInvitation)
+        .then(component => component.AcceptInvitation),
+  },
+  {
+    path: 'forgot-password',
+    loadComponent: () =>
+      import('./features/auth/forgot-password/forgot-password')
+        .then(component => component.ForgotPassword),
+  },
+  {
+    path: 'reset-password',
+    loadComponent: () =>
+      import('./features/auth/reset-password/reset-password')
+        .then(component => component.ResetPassword),
   },
 
-  // Pages privées avec le layout et la navigation.
+  // Toutes les pages privées doivent être dans ces children.
   {
     path: '',
-    loadComponent: () =>
-      import('./features/layout/private-layout')
-        .then(component => component.PrivateLayout),
+    component: PrivateLayout,
 
     canActivateChild: [authGuard],
 
     children: [
       {
         path: 'admin/users',
-        canActivate: [authGuard],
         data: {
-          roles: ['ADMIN']
+          roles: ['ADMIN'],
         },
         loadComponent: () =>
           import('./features/admin/users/users')
-            .then(component => component.Users)
+            .then(component => component.Users),
       },
-
-      // US07 : gestion des formations.
       {
         path: 'management/formations',
-        canActivate: [authGuard],
         data: {
-          roles: ['ADMIN', 'CONTENT_MANAGER']
+          roles: ['ADMIN', 'CONTENT_MANAGER'],
         },
         loadComponent: () =>
           import('./features/management/formations/formations')
-            .then(component => component.Formations)
-      },
-
-      {
-        path: 'content-manager',
-        canActivate: [authGuard],
-        data: {
-          roles: ['CONTENT_MANAGER'],
-          title: 'Espace Content Manager'
-        },
-        loadComponent: () =>
-          import('./features/home/home')
-            .then(component => component.Home)
+            .then(component => component.Formations),
       },
       {
-        path: 'client',
-        canActivate: [authGuard],
+        path: 'management/formations/:formationId/modules',
         data: {
-          roles: ['USER'],
-          title: 'Espace client'
+          roles: ['ADMIN', 'CONTENT_MANAGER'],
         },
         loadComponent: () =>
-          import('./features/home/home')
-            .then(component => component.Home)
-      }
-    ]
+          import('./features/management/formation-modules/formation-modules')
+            .then(component => component.FormationModules),
+      },
+      {
+        path: 'management/formations/:formationId/modules/:moduleId/videos',
+        data: {
+          roles: ['ADMIN', 'CONTENT_MANAGER'],
+        },
+        loadComponent: () =>
+          import('./features/management/module-videos/module-videos')
+            .then(component => component.ModuleVideos),
+      },
+
+      // Garde ici tes routes content-manager et client existantes,
+      // avec leurs composants et leurs data.roles.
+
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: '/login',
+      },
+    ],
   },
 
-  {
-    path: '',
-    pathMatch: 'full',
-    redirectTo: 'login'
-  },
+  // Une adresse inconnue redirige aussi vers login.
   {
     path: '**',
-    redirectTo: 'login'
-  }
+    redirectTo: '/login',
+  },
 ];

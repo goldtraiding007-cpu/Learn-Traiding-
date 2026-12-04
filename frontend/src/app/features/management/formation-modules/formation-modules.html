@@ -1,0 +1,339 @@
+<div
+  class="background-content"
+  [class.is-blurred]="modalOpen()"
+  [attr.inert]="modalOpen() ? '' : null"
+>
+  <main class="page">
+    <a
+      class="back-link"
+      routerLink="/management/formations"
+      data-testid="back-to-formations"
+    >
+      ← Retour aux formations
+    </a>
+
+    <header class="page-header">
+      <div>
+        <h1>Modules de la formation</h1>
+
+        @if (formation(); as currentFormation) {
+          <p data-testid="modules-formation-title">
+            {{ currentFormation.title }}
+          </p>
+        }
+      </div>
+
+      @if (formation() && !archived() && !loadFailed()) {
+        <button
+          id="add-module"
+          type="button"
+          [disabled]="busy()"
+          (click)="openCreate()"
+        >
+          Ajouter un module
+        </button>
+      }
+    </header>
+
+    @if (success()) {
+      <p id="module-success" class="message success" role="status">
+        {{ success() }}
+      </p>
+    }
+
+    @if (error() && !modalOpen()) {
+      <p id="module-page-error" class="message error" role="alert">
+        {{ error() }}
+      </p>
+    }
+
+    @if (archived()) {
+      <p class="message info">
+        Cette formation est archivée. Ses modules sont consultables
+        en lecture seule.
+      </p>
+    }
+
+    @if (working()) {
+      <p role="status">Enregistrement en cours…</p>
+    }
+
+    <section class="card">
+      <div class="section-header">
+        <h2>Liste des modules</h2>
+
+        <button
+          id="refresh-modules"
+          type="button"
+          class="secondary"
+          [disabled]="busy()"
+          (click)="loadModules()"
+        >
+          Actualiser
+        </button>
+      </div>
+
+      @if (loading()) {
+        <p role="status">Chargement des modules…</p>
+      } @else if (!loadFailed()) {
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Ordre</th>
+                <th scope="col">Module</th>
+                <th scope="col">Dernière modification</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (
+                module of modules();
+                track module.id;
+                let first = $first;
+                let last = $last
+              ) {
+                <tr [attr.data-module-id]="module.id">
+                  <td>
+                    <span class="position" data-testid="module-position">
+                      {{ module.position }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <strong data-testid="module-title">
+                      {{ module.title }}
+                    </strong>
+
+                    <p class="description" data-testid="module-description">
+                      {{ module.description || 'Aucune description.' }}
+                    </p>
+                  </td>
+
+                  <td>
+                    {{ module.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </td>
+
+                  <td>
+                    <div class="row-actions">
+                        <button
+                        type="button"
+                        class="secondary"
+                        data-testid="manage-videos"
+                        [disabled]="busy()"
+                        (click)="openVideos(module)"
+                        >
+                        Vidéos
+                        </button>
+
+                        @if (!archived()) {
+                        <button
+                            type="button"
+                            class="secondary"
+                            data-testid="move-module-up"
+                            [attr.aria-label]="'Monter le module ' + module.title"
+                            [disabled]="busy() || first"
+                            (click)="moveUp(module)"
+                        >
+                            ↑ Monter
+                        </button>
+
+                        <button
+                            type="button"
+                            class="secondary"
+                            data-testid="move-module-down"
+                            [attr.aria-label]="'Descendre le module ' + module.title"
+                            [disabled]="busy() || last"
+                            (click)="moveDown(module)"
+                        >
+                            ↓ Descendre
+                        </button>
+
+                        <button
+                            type="button"
+                            data-testid="edit-module"
+                            [disabled]="busy()"
+                            (click)="openEdit(module)"
+                        >
+                            Modifier
+                        </button>
+
+                        <button
+                            type="button"
+                            class="danger"
+                            data-testid="delete-module"
+                            [disabled]="busy()"
+                            (click)="askDelete(module)"
+                        >
+                            Supprimer
+                        </button>
+                        } @else {
+                        <span class="readonly">Lecture seule</span>
+                        }
+                    </div>
+                    </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">
+                    Aucun module dans cette formation.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </main>
+</div>
+
+<!-- Le dialog reste en dehors du contenu rendu inert. -->
+<dialog
+  #moduleDialog
+  class="module-dialog"
+  aria-labelledby="module-dialog-title"
+  (cancel)="onDialogCancel($event)"
+>
+  <header class="modal-header">
+    <h2 id="module-dialog-title">
+      @if (modalMode() === 'delete') {
+        Supprimer le module
+      } @else {
+        {{ editingId() ? 'Modifier le module' : 'Ajouter un module' }}
+      }
+    </h2>
+
+    <button
+      type="button"
+      class="close-button"
+      aria-label="Fermer la fenêtre"
+      [disabled]="busy()"
+      (click)="closeModal()"
+    >
+      ×
+    </button>
+  </header>
+
+  <div class="modal-body">
+    @if (error()) {
+      <p id="module-modal-error" class="message error" role="alert">
+        {{ error() }}
+      </p>
+    }
+
+    @if (modalMode() === 'form') {
+      <form
+        [formGroup]="form"
+        (ngSubmit)="saveModule()"
+        data-testid="module-form"
+      >
+        <fieldset [disabled]="busy()">
+          <div class="field">
+            <label for="module-title">Titre</label>
+
+            <input
+              id="module-title"
+              type="text"
+              formControlName="title"
+              maxlength="200"
+              required
+            />
+
+            @if (fieldError('title')) {
+              <small class="field-error">
+                {{ fieldError('title') }}
+              </small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="module-description">Description</label>
+
+            <textarea
+              id="module-description"
+              formControlName="description"
+              rows="6"
+              maxlength="10000"
+            ></textarea>
+
+            @if (fieldError('description')) {
+              <small class="field-error">
+                {{ fieldError('description') }}
+              </small>
+            }
+          </div>
+
+          @if (!editingId()) {
+            <p class="hint">
+              Le module sera ajouté à la fin de la formation.
+            </p>
+          }
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="busy()"
+              (click)="closeModal()"
+            >
+              Annuler
+            </button>
+
+            <button
+              id="save-module"
+              type="submit"
+              [disabled]="busy() || form.invalid"
+            >
+              {{
+                working()
+                  ? 'Enregistrement…'
+                  : editingId()
+                    ? 'Enregistrer'
+                    : 'Créer le module'
+              }}
+            </button>
+          </footer>
+        </fieldset>
+      </form>
+    }
+
+    @if (modalMode() === 'delete') {
+      @if (pendingDeletion(); as module) {
+        <div data-testid="delete-module-confirmation">
+          <p>
+            Voulez-vous supprimer le module
+            <strong>{{ module.title }}</strong> ?
+          </p>
+
+          <p>
+            Cette suppression est définitive. L’ordre des modules
+            restants sera recalculé.
+          </p>
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="busy()"
+              (click)="closeModal()"
+            >
+              Annuler
+            </button>
+
+            <button
+              id="confirm-delete-module"
+              type="button"
+              class="danger"
+              [disabled]="busy()"
+              (click)="confirmDelete()"
+            >
+              {{ working() ? 'Suppression…' : 'Supprimer' }}
+            </button>
+          </footer>
+        </div>
+      }
+    }
+  </div>
+</dialog>

@@ -38,4 +38,8 @@ public interface FormationRepository
     Optional<Formation> findByIdForUpdate(
             @Param("id") UUID id
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT formation FROM Formation formation ORDER BY formation.id")
+    List<Formation> findAllForRequirementsUpdate();
 }

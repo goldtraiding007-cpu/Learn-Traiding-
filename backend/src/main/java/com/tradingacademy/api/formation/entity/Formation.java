@@ -3,6 +3,7 @@ package com.tradingacademy.api.formation.entity;
 import com.tradingacademy.api.formation.enums.FormationStatus;
 import com.tradingacademy.api.user.entity.UserAccount;
 import jakarta.persistence.*;
+import com.tradingacademy.api.formation.enums.FormationLevel;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -40,6 +41,10 @@ public class Formation {
 
     @Column(name = "archived_at")
     private Instant archivedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "level", nullable = false, length = 10)
+    private FormationLevel level = FormationLevel.N1;
 
     protected Formation() {
     }
@@ -115,5 +120,17 @@ public class Formation {
 
     public Instant getArchivedAt() {
         return archivedAt;
+    }
+
+    public FormationLevel getLevel() {
+        return level;
+    }
+
+    public void updateRequirementsLevel(
+            FormationLevel level,
+            Instant now
+    ) {
+        this.level = level;
+        this.updatedAt = now;
     }
 }

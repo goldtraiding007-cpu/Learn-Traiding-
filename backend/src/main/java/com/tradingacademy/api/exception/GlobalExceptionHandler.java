@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import com.tradingacademy.api.exception.ModuleNotFoundException;
+import com.tradingacademy.api.exception.ModuleOperationNotAllowedException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -269,5 +271,108 @@ public class GlobalExceptionHandler {
                 request,
                 Map.of()
         );
+    }
+
+    @ExceptionHandler(AssignmentOperationNotAllowedException.class)
+    public ResponseEntity<ApiError> handleAssignmentOperationNotAllowed(
+            AssignmentOperationNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                exception.getMessage(),
+                request,
+                Map.of()
+        );
+    }
+
+    @ExceptionHandler(ModuleNotFoundException.class)
+    public ResponseEntity<ApiError> handleModuleNotFound(
+            ModuleNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.NOT_FOUND.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(ModuleOperationNotAllowedException.class)
+    public ResponseEntity<ApiError> handleModuleOperationNotAllowed(
+            ModuleOperationNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.CONFLICT.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(VideoNotFoundException.class)
+    public ResponseEntity<ApiError> handleVideoNotFound(
+            VideoNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.NOT_FOUND.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(VideoOperationNotAllowedException.class)
+    public ResponseEntity<ApiError> handleVideoOperationNotAllowed(
+            VideoOperationNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.CONFLICT.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(FormationRequirementsNotFoundException.class)
+    public ResponseEntity<ApiError> handleRequirementsNotFound(
+            FormationRequirementsNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.NOT_FOUND.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(FormationRequirementsOperationNotAllowedException.class)
+    public ResponseEntity<ApiError> handleRequirementsOperationNotAllowed(
+            FormationRequirementsOperationNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.CONFLICT.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
     }
 }

@@ -1,0 +1,470 @@
+<div
+  class="background-content"
+  [class.is-blurred]="modalOpen()"
+  [attr.inert]="modalOpen() ? '' : null"
+>
+  <main class="page">
+    @if (formation()) {
+      <a
+        class="back-link"
+        [routerLink]="modulesLink()"
+        data-testid="back-to-modules"
+      >
+        ← Retour aux modules
+      </a>
+    } @else {
+      <a class="back-link" routerLink="/management/formations">
+        ← Retour aux formations
+      </a>
+    }
+
+    <header class="page-header">
+      <div>
+        <h1>Vidéos du module</h1>
+
+        @if (currentModule(); as module) {
+          <p class="module-title" data-testid="videos-module-title">
+            {{ module.title }}
+          </p>
+        }
+
+        @if (formation(); as currentFormation) {
+          <p class="formation-title">
+            Formation : {{ currentFormation.title }}
+          </p>
+        }
+      </div>
+
+      @if (currentModule() && !archived() && !loadFailed()) {
+        <button
+          id="add-video"
+          type="button"
+          [disabled]="busy()"
+          (click)="openCreate()"
+        >
+          Ajouter une vidéo
+        </button>
+      }
+    </header>
+
+    @if (success()) {
+      <p id="video-success" class="message success" role="status">
+        {{ success() }}
+      </p>
+    }
+
+    @if (error() && !modalOpen()) {
+      <p id="video-page-error" class="message error" role="alert">
+        {{ error() }}
+      </p>
+    }
+
+    @if (archived()) {
+      <p class="message info">
+        Cette formation est archivée. Les vidéos sont consultables
+        en lecture seule.
+      </p>
+    }
+
+    @if (working()) {
+      <p role="status">Opération en cours…</p>
+    }
+
+    <section class="card">
+      <div class="section-header">
+        <h2>Liste des vidéos</h2>
+
+        <button
+          id="refresh-videos"
+          type="button"
+          class="secondary"
+          [disabled]="busy()"
+          (click)="refresh()"
+        >
+          Actualiser
+        </button>
+      </div>
+
+      @if (loading()) {
+        <p role="status">Chargement des vidéos…</p>
+      } @else if (!loadFailed()) {
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Ordre</th>
+                <th scope="col">Titre</th>
+                <th scope="col">Texte associé</th>
+                <th scope="col">Modification</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (
+                video of videos();
+                track video.id;
+                let first = $first;
+                let last = $last
+              ) {
+                <tr [attr.data-video-id]="video.id">
+                  <td>
+                    <span class="position" data-testid="video-position">
+                      {{ video.position }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <strong data-testid="video-title">
+                      {{ video.title }}
+                    </strong>
+                  </td>
+
+                  <td data-testid="video-has-text">
+                    {{ video.associatedText.trim() ? 'Oui' : 'Non' }}
+                  </td>
+
+                  <td>
+                    {{ video.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </td>
+
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="secondary"
+                        data-testid="view-video"
+                        [disabled]="busy()"
+                        (click)="viewVideo(video)"
+                      >
+                        Consulter
+                      </button>
+
+                      @if (!archived()) {
+                        <button
+                          type="button"
+                          data-testid="edit-video"
+                          [disabled]="busy()"
+                          (click)="openEdit(video)"
+                        >
+                          Modifier
+                        </button>
+
+                        <button
+                          type="button"
+                          class="secondary"
+                          data-testid="move-video-up"
+                          [attr.aria-label]="'Monter la vidéo ' + video.title"
+                          [disabled]="busy() || first"
+                          (click)="moveUp(video)"
+                        >
+                          ↑ Monter
+                        </button>
+
+                        <button
+                          type="button"
+                          class="secondary"
+                          data-testid="move-video-down"
+                          [attr.aria-label]="'Descendre la vidéo ' + video.title"
+                          [disabled]="busy() || last"
+                          (click)="moveDown(video)"
+                        >
+                          ↓ Descendre
+                        </button>
+
+                        <button
+                          type="button"
+                          class="danger"
+                          data-testid="delete-video"
+                          [disabled]="busy()"
+                          (click)="askDelete(video)"
+                        >
+                          Supprimer
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5">
+                    Aucune vidéo dans ce module.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </main>
+</div>
+
+<!-- Toujours en dehors du contenu rendu inert. -->
+<dialog
+  #videoDialog
+  class="video-dialog"
+  [class.player-dialog]="modalMode() === 'view'"
+  aria-labelledby="video-dialog-title"
+  (cancel)="onDialogCancel($event)"
+>
+  <header class="modal-header">
+    <h2 id="video-dialog-title">
+      @if (modalMode() === 'view') {
+        Consulter la vidéo
+      } @else if (modalMode() === 'delete') {
+        Supprimer la vidéo
+      } @else {
+        {{ editingId() ? 'Modifier la vidéo' : 'Ajouter une vidéo' }}
+      }
+    </h2>
+
+    <button
+      type="button"
+      class="close-button"
+      aria-label="Fermer la fenêtre"
+      [disabled]="busy()"
+      (click)="closeModal()"
+    >
+      ×
+    </button>
+  </header>
+
+  <div class="modal-body">
+    @if (error()) {
+      <p id="video-modal-error" class="message error" role="alert">
+        {{ error() }}
+      </p>
+    }
+
+    <!-- Création / modification -->
+    @if (modalMode() === 'form') {
+      <form
+        [formGroup]="form"
+        (ngSubmit)="saveVideo()"
+        data-testid="video-form"
+      >
+        <fieldset [disabled]="busy()">
+          <div class="field">
+            <label for="video-title">Titre</label>
+
+            <input
+              id="video-title"
+              type="text"
+              formControlName="title"
+              maxlength="200"
+              required
+            />
+
+            @if (fieldError('title')) {
+              <small class="field-error">
+                {{ fieldError('title') }}
+              </small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="video-url">URL HTTPS de la vidéo</label>
+
+            <input
+              id="video-url"
+              type="url"
+              formControlName="videoUrl"
+              maxlength="2048"
+              placeholder="https://media.example.com/video.mp4"
+              required
+            />
+
+            @if (fieldError('videoUrl')) {
+              <small class="field-error">
+                {{ fieldError('videoUrl') }}
+              </small>
+            }
+
+            <p class="hint">
+              Utilisez une URL directe vers un fichier vidéo.
+              Une page YouTube ne peut pas être lue dans ce lecteur.
+            </p>
+          </div>
+
+          <div class="field">
+            <label for="video-associated-text">
+              Texte associé
+            </label>
+
+            <textarea
+              id="video-associated-text"
+              formControlName="associatedText"
+              rows="9"
+              maxlength="50000"
+              placeholder="Explications, résumé ou consignes de la vidéo…"
+            ></textarea>
+
+            @if (fieldError('associatedText')) {
+              <small class="field-error">
+                {{ fieldError('associatedText') }}
+              </small>
+            }
+
+            <p class="hint">
+              Facultatif. Les retours à la ligne sont conservés.
+            </p>
+          </div>
+
+          @if (!editingId()) {
+            <p class="hint">
+              La vidéo sera ajoutée à la fin du module.
+            </p>
+          }
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="busy()"
+              (click)="closeModal()"
+            >
+              Annuler
+            </button>
+
+            <button
+              id="save-video"
+              type="submit"
+              [disabled]="busy() || form.invalid"
+            >
+              {{
+                working()
+                  ? 'Enregistrement…'
+                  : editingId()
+                    ? 'Enregistrer'
+                    : 'Ajouter la vidéo'
+              }}
+            </button>
+          </footer>
+        </fieldset>
+      </form>
+    }
+
+    <!-- Consultation -->
+    @if (modalMode() === 'view') {
+      @if (selectedVideo(); as video) {
+        <section data-testid="video-details">
+          <h3 data-testid="detail-video-title">
+            {{ video.title }}
+          </h3>
+
+          @if (playbackUrl(); as source) {
+            <video
+              #videoPlayer
+              class="video-player"
+              data-testid="video-player"
+              controls
+              playsinline
+              preload="metadata"
+              [src]="source"
+              (error)="onPlaybackError()"
+            >
+              Votre navigateur ne prend pas en charge la lecture vidéo.
+            </video>
+          } @else {
+            <p class="message error" role="alert">
+              Cette vidéo ne possède pas une URL HTTPS valide.
+            </p>
+          }
+
+          @if (playbackError()) {
+            <p
+              id="video-playback-error"
+              class="message error"
+              role="alert"
+            >
+              {{ playbackError() }}
+            </p>
+          }
+
+          <section class="associated-text-section">
+            <h3>Texte associé</h3>
+
+            <p
+              class="associated-text"
+              data-testid="detail-video-associated-text"
+            >{{ video.associatedText || 'Aucun texte associé.' }}</p>
+          </section>
+
+          <dl class="details">
+            <div>
+              <dt>Position</dt>
+              <dd>{{ video.position }}</dd>
+            </div>
+
+            <div>
+              <dt>Création</dt>
+              <dd>
+                {{ video.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+              </dd>
+            </div>
+
+            <div>
+              <dt>Dernière modification</dt>
+              <dd>
+                {{ video.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+              </dd>
+            </div>
+          </dl>
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="secondary"
+              (click)="closeModal()"
+            >
+              Fermer
+            </button>
+          </footer>
+        </section>
+      }
+    }
+
+    <!-- Suppression -->
+    @if (modalMode() === 'delete') {
+      @if (pendingDeletion(); as video) {
+        <section data-testid="delete-video-confirmation">
+          <p>
+            Voulez-vous supprimer la vidéo
+            <strong>{{ video.title }}</strong> ?
+          </p>
+
+          <p>
+            La vidéo et son texte associé seront retirés de ce module.
+            L’ordre des vidéos restantes sera recalculé.
+          </p>
+
+          <p class="hint">
+            Le fichier hébergé à l’adresse externe ne sera pas supprimé.
+          </p>
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="busy()"
+              (click)="closeModal()"
+            >
+              Annuler
+            </button>
+
+            <button
+              id="confirm-delete-video"
+              type="button"
+              class="danger"
+              [disabled]="busy()"
+              (click)="confirmDelete()"
+            >
+              {{ working() ? 'Suppression…' : 'Supprimer' }}
+            </button>
+          </footer>
+        </section>
+      }
+    }
+  </div>
+</dialog>

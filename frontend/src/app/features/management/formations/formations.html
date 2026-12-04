@@ -66,6 +66,7 @@
             <thead>
               <tr>
                 <th scope="col">Titre</th>
+                <th scope="col">Niveau</th>
                 <th scope="col">Statut</th>
                 <th scope="col">Création</th>
                 <th scope="col">Dernière modification</th>
@@ -79,7 +80,9 @@
                   <td data-testid="formation-title">
                     {{ formation.title }}
                   </td>
-
+                  <td data-testid="formation-level">
+                    {{ formation.level }}
+                  </td>
                   <td>
                     <span
                       class="badge"
@@ -114,6 +117,26 @@
 
                       <button
                         type="button"
+                        class="secondary"
+                        data-testid="manage-requirements"
+                        [disabled]="busy()"
+                        (click)="openRequirements(formation)"
+                      >
+                        Niveau et prérequis
+                      </button>
+                      
+                      <button
+                        type="button"
+                        class="secondary"
+                        data-testid="manage-modules"
+                        [disabled]="busy()"
+                        (click)="openModules(formation)"
+                      >
+                        Modules
+                      </button>
+
+                      <button
+                        type="button"
                         data-testid="edit-formation"
                         [disabled]="busy() || formation.status === 'ARCHIVED'"
                         (click)="editFormation(formation.id)"
@@ -140,12 +163,24 @@
                       >
                         Archiver
                       </button>
+
+                      @if (isAdmin()) {
+                        <button
+                          type="button"
+                          class="secondary"
+                          data-testid="manage-assignments"
+                          [disabled]="busy()"
+                          (click)="openAssignments(formation)"
+                        >
+                          Affectations
+                        </button>
+                      }
                     </div>
                   </td>
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="5">
+                  <td colspan="6">
                     Aucune formation disponible.
                   </td>
                 </tr>
@@ -157,6 +192,14 @@
     </section>
   </main>
 </div>
+
+@if (requirementsFormation(); as formation) {
+  <app-formation-requirements
+    [formation]="formation"
+    (closed)="closeRequirements()"
+    (saved)="onRequirementsSaved($event)"
+  />
+}
 
 <!-- Création / Modification -->
 @if (formOpen()) {
@@ -203,8 +246,10 @@
 
               <input
                 id="formation-title"
+                type="text"
                 formControlName="title"
                 maxlength="200"
+                required
               />
 
               @if (fieldError('title')) {
@@ -280,6 +325,7 @@
           type="button"
           class="close-button"
           aria-label="Fermer"
+          [disabled]="busy()"
           (click)="closeModal()"
         >
           ×
@@ -350,6 +396,7 @@
           <button
             type="button"
             class="secondary"
+            [disabled]="busy()"
             (click)="closeModal()"
           >
             Fermer
@@ -436,4 +483,14 @@
       </div>
     </section>
   </div>
+}
+
+<!-- Gestion des affectations : administrateur uniquement -->
+@if (isAdmin()) {
+  @if (assignmentsFormation(); as formation) {
+    <app-formation-assignments
+      [formation]="formation"
+      (closed)="closeAssignments()"
+    />
+  }
 }

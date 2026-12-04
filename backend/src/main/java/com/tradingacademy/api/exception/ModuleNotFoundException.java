@@ -1,4 +1,8 @@
 package com.tradingacademy.api.exception;
 
-public class ModuleNotFoundException {
+public class ModuleNotFoundException extends RuntimeException {
+
+    public ModuleNotFoundException() {
+        super("Module introuvable dans cette formation.");
+    }
 }
