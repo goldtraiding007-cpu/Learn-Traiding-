@@ -1,8 +1,8 @@
 package com.tradingacademy.api.formation.service;
 
-import com.tradingacademy.api.exception.AssignmentOperationNotAllowedException;
-import com.tradingacademy.api.exception.FormationNotFoundException;
-import com.tradingacademy.api.exception.UserNotFoundException;
+import com.tradingacademy.api.formation.exception.AssignmentOperationNotAllowedException;
+import com.tradingacademy.api.formation.exception.FormationNotFoundException;
+import com.tradingacademy.api.user.exception.UserNotFoundException;
 import com.tradingacademy.api.formation.dto.AssignContentManagerRequest;
 import com.tradingacademy.api.formation.dto.ContentAssignmentResponse;
 import com.tradingacademy.api.formation.dto.ContentManagerOptionResponse;

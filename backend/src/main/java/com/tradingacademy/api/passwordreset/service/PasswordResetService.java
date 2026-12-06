@@ -1,7 +1,7 @@
 package com.tradingacademy.api.passwordreset.service;
 
 import com.tradingacademy.api.exception.InvalidPasswordException;
-import com.tradingacademy.api.exception.InvalidPasswordResetTokenException;
+import com.tradingacademy.api.passwordreset.exception.InvalidPasswordResetTokenException;
 import com.tradingacademy.api.passwordreset.dto.ResetPasswordRequest;
 import com.tradingacademy.api.passwordreset.entity.PasswordResetToken;
 import com.tradingacademy.api.passwordreset.event.PasswordResetRequestedEvent;

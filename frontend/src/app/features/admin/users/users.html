@@ -22,13 +22,21 @@
     </header>
 
     @if (success()) {
-      <p class="message success" role="status">
+      <p
+        class="message success"
+        data-testid="user-success"
+        role="status"
+      >
         {{ success() }}
       </p>
     }
 
     @if (error() && !modalOpen()) {
-      <p class="message error" role="alert">
+      <p
+        class="message error"
+        data-testid="user-error"
+        role="alert"
+      >
         {{ error() }}
       </p>
     }
@@ -80,12 +88,19 @@
                 <tr [attr.data-user-id]="user.id">
                   <td>{{ user.firstName }}</td>
                   <td>{{ user.lastName }}</td>
-                  <td>{{ user.email }}</td>
-                  <td>{{ user.role }}</td>
+
+                  <td data-testid="user-email">
+                    {{ user.email }}
+                  </td>
+
+                  <td data-testid="user-role">
+                    {{ user.role }}
+                  </td>
 
                   <td>
                     <span
                       class="badge"
+                      data-testid="user-status"
                       [class.disabled-badge]="user.status === 'DISABLED'"
                       [class.active-badge]="user.status === 'ACTIVE'"
                     >
@@ -118,14 +133,26 @@
                         Modifier
                       </button>
 
+                      @if (user.role === 'USER') {
+                        <button
+                          type="button"
+                          class="secondary"
+                          data-testid="manage-client-offers"
+                          [disabled]="busy()"
+                          (click)="openClientOffers(user)"
+                        >
+                          Offres
+                        </button>
+                      }
+
                       <button
                         type="button"
                         class="danger"
                         data-testid="disable-user"
                         [disabled]="
-                          busy()
-                          || user.status === 'DISABLED'
-                          || isOwnAccount(user)
+                          busy() ||
+                          user.status === 'DISABLED' ||
+                          isOwnAccount(user)
                         "
                         (click)="askDisable(user)"
                       >
@@ -180,11 +207,18 @@
 
       <div class="modal-body">
         @if (!editingId()) {
-          <p>Le compte sera créé avec le statut INVITED.</p>
+          <p>
+            Le compte sera créé avec le statut INVITED.
+            Une invitation permettra de définir son mot de passe.
+          </p>
         }
 
         @if (error()) {
-          <p class="message error" role="alert">
+          <p
+            class="message error"
+            data-testid="user-form-error"
+            role="alert"
+          >
             {{ error() }}
           </p>
         }
@@ -197,13 +231,19 @@
 
                 <input
                   id="first-name"
+                  type="text"
+                  data-testid="user-first-name"
                   formControlName="firstName"
                   maxlength="100"
                   autocomplete="given-name"
+                  required
                 />
 
                 @if (fieldError('firstName')) {
-                  <small class="field-error">
+                  <small
+                    class="field-error"
+                    data-testid="user-first-name-error"
+                  >
                     {{ fieldError('firstName') }}
                   </small>
                 }
@@ -214,13 +254,19 @@
 
                 <input
                   id="last-name"
+                  type="text"
+                  data-testid="user-last-name"
                   formControlName="lastName"
                   maxlength="100"
                   autocomplete="family-name"
+                  required
                 />
 
                 @if (fieldError('lastName')) {
-                  <small class="field-error">
+                  <small
+                    class="field-error"
+                    data-testid="user-last-name-error"
+                  >
                     {{ fieldError('lastName') }}
                   </small>
                 }
@@ -232,10 +278,12 @@
                 <input
                   id="user-email"
                   type="email"
+                  data-testid="user-email"
                   formControlName="email"
                   maxlength="254"
                   autocomplete="email"
                   [readOnly]="editingId() !== null"
+                  required
                 />
 
                 @if (editingId()) {
@@ -245,7 +293,10 @@
                 }
 
                 @if (fieldError('email')) {
-                  <small class="field-error">
+                  <small
+                    class="field-error"
+                    data-testid="user-email-error"
+                  >
                     {{ fieldError('email') }}
                   </small>
                 }
@@ -254,7 +305,12 @@
               <div class="field">
                 <label for="role">Rôle</label>
 
-                <select id="role" formControlName="role">
+                <select
+                  id="role"
+                  data-testid="user-role"
+                  formControlName="role"
+                  (change)="onUserRoleChange()"
+                >
                   @for (role of roles; track role) {
                     <option [value]="role">{{ role }}</option>
                   }
@@ -274,10 +330,47 @@
               </div>
             </div>
 
+            <!-- Offre facultative uniquement à la création d'un USER -->
+            @if (
+              !editingId() &&
+              userForm.controls.role.value === 'USER'
+            ) {
+              <section class="creation-offer-section">
+                <h3>Offre du client</h3>
+
+                <p class="help">
+                  Vous pouvez attribuer une offre maintenant
+                  ou après la création du compte.
+                </p>
+
+                <app-offer-assignment-fields
+                  [required]="false"
+                  [disabled]="busy()"
+                  (selectionChange)="onCreationOfferChange($event)"
+                />
+
+                <p class="help">
+                  Les accès resteront en attente jusqu’à
+                  la première connexion du client.
+                </p>
+              </section>
+            }
+
+            @if (
+              editingId() &&
+              userForm.controls.role.value === 'USER'
+            ) {
+              <p class="help">
+                Pour attribuer une offre à ce client,
+                utilisez le bouton Offres dans la liste des comptes.
+              </p>
+            }
+
             <footer class="modal-footer">
               <button
                 type="button"
                 class="secondary"
+                data-testid="cancel-user"
                 [disabled]="busy()"
                 (click)="closeForm()"
               >
@@ -287,7 +380,16 @@
               <button
                 id="save-user-button"
                 type="submit"
-                [disabled]="userForm.invalid || busy()"
+                data-testid="save-user"
+                [disabled]="
+                  userForm.invalid ||
+                  busy() ||
+                  (
+                    !editingId() &&
+                    userForm.controls.role.value === 'USER' &&
+                    creationOfferBlocked()
+                  )
+                "
               >
                 {{
                   working()
@@ -323,6 +425,7 @@
           type="button"
           class="close-button"
           aria-label="Fermer"
+          [disabled]="busy()"
           (click)="closeDetails()"
         >
           ×
@@ -347,17 +450,23 @@
 
           <div>
             <dt>E-mail</dt>
-            <dd data-testid="detail-email">{{ user.email }}</dd>
+            <dd data-testid="detail-email">
+              {{ user.email }}
+            </dd>
           </div>
 
           <div>
             <dt>Rôle</dt>
-            <dd data-testid="detail-role">{{ user.role }}</dd>
+            <dd data-testid="detail-role">
+              {{ user.role }}
+            </dd>
           </div>
 
           <div>
             <dt>Statut</dt>
-            <dd data-testid="detail-status">{{ user.status }}</dd>
+            <dd data-testid="detail-status">
+              {{ user.status }}
+            </dd>
           </div>
 
           <div>
@@ -380,9 +489,22 @@
         </dl>
 
         <footer class="modal-footer">
+          @if (user.role === 'USER') {
+            <button
+              type="button"
+              data-testid="detail-client-offers"
+              [disabled]="busy()"
+              (click)="openClientOffers(user)"
+            >
+              Voir les offres
+            </button>
+          }
+
           <button
             type="button"
             class="secondary"
+            data-testid="close-user-details"
+            [disabled]="busy()"
             (click)="closeDetails()"
           >
             Fermer
@@ -420,7 +542,9 @@
 
       <div class="modal-body">
         @if (error()) {
-          <p class="message error" role="alert">{{ error() }}</p>
+          <p class="message error" role="alert">
+            {{ error() }}
+          </p>
         }
 
         <p>
@@ -449,10 +573,22 @@
             [disabled]="busy()"
             (click)="confirmDisable()"
           >
-            {{ working() ? 'Désactivation…' : 'Confirmer la désactivation' }}
+            {{
+              working()
+                ? 'Désactivation…'
+                : 'Confirmer la désactivation'
+            }}
           </button>
         </footer>
       </div>
     </section>
   </div>
+}
+
+<!-- Fenêtre des offres, en dehors du contenu rendu inert -->
+@if (clientOffersUser(); as client) {
+  <app-client-offer-assignments
+    [client]="client"
+    (closed)="closeClientOffers()"
+  />
 }

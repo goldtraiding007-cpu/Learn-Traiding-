@@ -28,10 +28,14 @@ public class AdminUserController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UserResponse createUser(
-            @Valid @RequestBody CreateUserRequest request
+    public UserResponse create(
+            @Valid @RequestBody CreateUserRequest request,
+            Authentication authentication
     ) {
-        return userAccountService.createUser(request);
+        return userAccountService.create(
+                request,
+                authentication.getName()
+        );
     }
 
     @GetMapping

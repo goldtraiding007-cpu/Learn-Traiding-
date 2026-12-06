@@ -1,5 +1,11 @@
 package com.tradingacademy.api.exception;
 
+import com.tradingacademy.api.formation.exception.*;
+import com.tradingacademy.api.invitation.exception.InvalidInvitationException;
+import com.tradingacademy.api.passwordreset.exception.InvalidPasswordResetTokenException;
+import com.tradingacademy.api.user.exception.AccountOperationNotAllowedException;
+import com.tradingacademy.api.user.exception.EmailAlreadyUsedException;
+import com.tradingacademy.api.user.exception.UserNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -11,8 +17,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import com.tradingacademy.api.exception.ModuleNotFoundException;
-import com.tradingacademy.api.exception.ModuleOperationNotAllowedException;
+import com.tradingacademy.api.offer.exception.OfferNotFoundException;
+import com.tradingacademy.api.offer.exception.OfferOperationNotAllowedException;
+import com.tradingacademy.api.offer.exception.OfferValidationException;
+import com.tradingacademy.api.offerassignment.exception.OfferAssignmentNotFoundException;
+import com.tradingacademy.api.offerassignment.exception.OfferAssignmentOperationNotAllowedException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -364,6 +373,81 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FormationRequirementsOperationNotAllowedException.class)
     public ResponseEntity<ApiError> handleRequirementsOperationNotAllowed(
             FormationRequirementsOperationNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.CONFLICT.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(OfferNotFoundException.class)
+    public ResponseEntity<ApiError> handleOfferNotFound(
+            OfferNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.NOT_FOUND.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(OfferOperationNotAllowedException.class)
+    public ResponseEntity<ApiError> handleOfferOperationNotAllowed(
+            OfferOperationNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.CONFLICT.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(OfferValidationException.class)
+    public ResponseEntity<ApiError> handleOfferValidation(
+            OfferValidationException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.badRequest()
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.BAD_REQUEST.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        exception.getFieldErrors()
+                ));
+    }
+
+    @ExceptionHandler(OfferAssignmentNotFoundException.class)
+    public ResponseEntity<ApiError> handleOfferAssignmentNotFound(
+            OfferAssignmentNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.NOT_FOUND.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(OfferAssignmentOperationNotAllowedException.class)
+    public ResponseEntity<ApiError> handleOfferAssignmentOperationNotAllowed(
+            OfferAssignmentOperationNotAllowedException exception,
             HttpServletRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CONFLICT)

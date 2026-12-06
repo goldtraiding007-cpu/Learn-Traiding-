@@ -1,6 +1,7 @@
 package com.tradingacademy.api.auth.service;
 
 import com.tradingacademy.api.auth.dto.AuthenticatedUserResponse;
+import com.tradingacademy.api.offerassignment.service.OfferAssignmentActivationService;
 import com.tradingacademy.api.user.entity.UserAccount;
 import com.tradingacademy.api.user.enums.AccountStatus;
 import com.tradingacademy.api.user.repository.UserAccountRepository;
@@ -14,11 +15,14 @@ import java.time.Instant;
 public class AuthService {
 
     private final UserAccountRepository userAccountRepository;
+    private final OfferAssignmentActivationService offerActivation;
 
     public AuthService(
-            UserAccountRepository userAccountRepository
+            UserAccountRepository userAccountRepository,
+            OfferAssignmentActivationService offerActivation
     ) {
         this.userAccountRepository = userAccountRepository;
+        this.offerActivation = offerActivation;
     }
 
     @Transactional
@@ -39,6 +43,19 @@ public class AuthService {
 
         if (user.getFirstLoginAt() == null) {
             user.setFirstLoginAt(Instant.now());
+        }
+
+        Instant now = Instant.now();
+
+        if (user.getFirstLoginAt() == null) {
+            user.setFirstLoginAt(now);
+        }
+
+        if ("USER".equals(user.getRole().name())) {
+            offerActivation.activatePending(
+                    user.getId(),
+                    now
+            );
         }
 
         return AuthenticatedUserResponse.from(user);

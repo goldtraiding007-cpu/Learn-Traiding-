@@ -1,14 +1,14 @@
 package com.tradingacademy.api.formation.service;
 
-import com.tradingacademy.api.exception.FormationNotFoundException;
+import com.tradingacademy.api.formation.exception.FormationNotFoundException;
 import com.tradingacademy.api.formation.dto.CreateModuleRequest;
 import com.tradingacademy.api.formation.dto.ModuleResponse;
 import com.tradingacademy.api.formation.dto.ReorderModulesRequest;
 import com.tradingacademy.api.formation.dto.UpdateModuleRequest;
 import com.tradingacademy.api.formation.entity.Formation;
 import com.tradingacademy.api.formation.entity.FormationModule;
-import com.tradingacademy.api.exception.ModuleNotFoundException;
-import com.tradingacademy.api.exception.ModuleOperationNotAllowedException;
+import com.tradingacademy.api.formation.exception.ModuleNotFoundException;
+import com.tradingacademy.api.formation.exception.ModuleOperationNotAllowedException;
 import com.tradingacademy.api.formation.repository.ContentAssignmentRepository;
 import com.tradingacademy.api.formation.repository.FormationModuleRepository;
 import com.tradingacademy.api.formation.repository.FormationRepository;

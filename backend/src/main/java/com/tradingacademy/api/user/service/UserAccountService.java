@@ -1,8 +1,8 @@
 package com.tradingacademy.api.user.service;
 
-import com.tradingacademy.api.exception.AccountOperationNotAllowedException;
-import com.tradingacademy.api.exception.EmailAlreadyUsedException;
-import com.tradingacademy.api.exception.UserNotFoundException;
+import com.tradingacademy.api.user.exception.AccountOperationNotAllowedException;
+import com.tradingacademy.api.user.exception.EmailAlreadyUsedException;
+import com.tradingacademy.api.user.exception.UserNotFoundException;
 import com.tradingacademy.api.invitation.service.InvitationService;
 import com.tradingacademy.api.user.dto.CreateUserRequest;
 import com.tradingacademy.api.user.dto.UpdateUserRequest;
@@ -11,6 +11,7 @@ import com.tradingacademy.api.user.entity.UserAccount;
 import com.tradingacademy.api.user.enums.AccountStatus;
 import com.tradingacademy.api.user.enums.Role;
 import com.tradingacademy.api.user.repository.UserAccountRepository;
+import com.tradingacademy.api.offerassignment.service.ClientOfferAssignmentService;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -25,35 +26,61 @@ public class UserAccountService {
 
     private final UserAccountRepository userAccountRepository;
     private final InvitationService invitationService;
+    private final ClientOfferAssignmentService offerAssignments;
 
     public UserAccountService(
             UserAccountRepository userAccountRepository,
-            InvitationService invitationService
+            InvitationService invitationService,
+            ClientOfferAssignmentService offerAssignments
     ) {
         this.userAccountRepository = userAccountRepository;
         this.invitationService = invitationService;
+        this.offerAssignments = offerAssignments;
     }
 
     @Transactional
-    public UserResponse createUser(CreateUserRequest request) {
-        String email = request.email()
-                .strip()
-                .toLowerCase(Locale.ROOT);
+    public UserResponse create(
+            CreateUserRequest request,
+            String authenticatedEmail
+    ) {
+        String normalizedEmail = request.email()
+                .trim()
+                .toLowerCase(java.util.Locale.ROOT);
 
-        if (userAccountRepository.existsByEmailIgnoreCase(email)) {
-            throw new EmailAlreadyUsedException();
+        if (
+                request.offerAssignment() != null
+                        && !"USER".equals(request.role().name())
+        ) {
+            throw new com.tradingacademy.api.offerassignment.exception
+                    .OfferAssignmentOperationNotAllowedException(
+                    "L'attribution d'une offre est réservée "
+                            + "aux comptes de rôle USER."
+            );
         }
 
-        UserAccount user = new UserAccount();
+        if (userAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            // Conserve ici ton exception EmailAlreadyUsedException
+            // existante et son constructeur actuel.
+            throw new EmailAlreadyUsedException(normalizedEmail);
+        }
 
-        user.setFirstName(request.firstName().strip());
-        user.setLastName(request.lastName().strip());
-        user.setEmail(email);
-        user.setRole(request.role());
-        user.setStatus(AccountStatus.INVITED);
+        UserAccount account = new UserAccount();
 
-        UserAccount savedUser =
-                userAccountRepository.saveAndFlush(user);
+        account.setFirstName(request.firstName().trim());
+        account.setLastName(request.lastName().trim());
+        account.setEmail(normalizedEmail);
+        account.setRole(request.role());
+        account.setStatus(AccountStatus.INVITED);
+
+        UserAccount savedUser = userAccountRepository.saveAndFlush(account);
+
+        if (request.offerAssignment() != null) {
+            offerAssignments.assign(
+                    savedUser.getId(),
+                    request.offerAssignment(),
+                    authenticatedEmail
+            );
+        }
 
         invitationService.createInvitation(savedUser);
 

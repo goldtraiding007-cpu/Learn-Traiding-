@@ -1,0 +1,599 @@
+<div
+  class="background-content"
+  [class.is-blurred]="modalOpen()"
+  [attr.inert]="modalOpen() ? '' : null"
+>
+  <main class="page">
+    <header class="page-header">
+      <div>
+        <h1>Offres commerciales</h1>
+        <p>Configurez les formations, les durées et le coaching inclus.</p>
+      </div>
+
+      <button
+        id="add-offer"
+        type="button"
+        [disabled]="busy()"
+        (click)="openCreate()"
+      >
+        Ajouter une offre
+      </button>
+    </header>
+
+    @if (success()) {
+      <p id="offer-success" class="message success" role="status">
+        {{ success() }}
+      </p>
+    }
+
+    @if (error() && !modalOpen()) {
+      <p id="offer-page-error" class="message error" role="alert">
+        {{ error() }}
+      </p>
+    }
+
+    @if (working() && !modalOpen()) {
+      <p role="status">Chargement des informations…</p>
+    }
+
+    <section class="card">
+      <div class="section-header">
+        <h2>Liste des offres</h2>
+
+        <button
+          id="refresh-offers"
+          type="button"
+          class="secondary"
+          [disabled]="busy()"
+          (click)="loadOffers()"
+        >
+          Actualiser
+        </button>
+      </div>
+
+      @if (loading()) {
+        <p role="status">Chargement des offres…</p>
+      } @else if (!loadFailed()) {
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Nom</th>
+                <th scope="col">Prix</th>
+                <th scope="col">Formations</th>
+                <th scope="col">Coaching</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (offer of offers(); track offer.id) {
+                <tr [attr.data-offer-id]="offer.id">
+                  <td data-testid="offer-name">
+                    {{ offer.name }}
+                  </td>
+
+                  <td data-testid="offer-price">
+                    {{
+                      offer.price
+                        | currency: offer.currency : 'code' : '1.2-2'
+                    }}
+                  </td>
+
+                  <td>
+                    <ul class="compact-list">
+                      @for (
+                        formation of offer.formations;
+                        track formation.formationId
+                      ) {
+                        <li>
+                          {{ formation.title }}
+                          — {{ formation.accessDurationMonths }} mois
+
+                          @if (formation.status === 'ARCHIVED') {
+                            <span class="archived-label">Archivée</span>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  </td>
+
+                  <td data-testid="offer-coaching">
+                    @if (offer.coachingIncluded) {
+                      {{ offer.coachingSessions }} séance(s)
+                    } @else {
+                      Non inclus
+                    }
+                  </td>
+
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="secondary"
+                        data-testid="view-offer"
+                        [disabled]="busy()"
+                        (click)="viewOffer(offer)"
+                      >
+                        Consulter
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="edit-offer"
+                        [disabled]="busy()"
+                        (click)="openEdit(offer)"
+                      >
+                        Modifier
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5">Aucune offre disponible.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </main>
+</div>
+
+<dialog
+  #offerDialog
+  class="offer-dialog"
+  aria-labelledby="offer-dialog-title"
+  (cancel)="onDialogCancel($event)"
+>
+  <header class="modal-header">
+    <h2 id="offer-dialog-title">
+      @if (modalMode() === 'details') {
+        Détails de l’offre
+      } @else {
+        {{ editingId() ? 'Modifier l’offre' : 'Créer une offre' }}
+      }
+    </h2>
+
+    <button
+      type="button"
+      class="close-button"
+      aria-label="Fermer la fenêtre"
+      data-testid="close-offer"
+      [disabled]="busy()"
+      (click)="closeModal()"
+    >
+      ×
+    </button>
+  </header>
+
+  <div class="modal-body">
+    @if (error()) {
+      <p id="offer-modal-error" class="message error" role="alert">
+        {{ error() }}
+      </p>
+    }
+
+    @if (modalMode() === 'form') {
+      <form
+        [formGroup]="form"
+        (ngSubmit)="saveOffer()"
+        data-testid="offer-form"
+      >
+        <fieldset [disabled]="busy()">
+          <div class="field">
+            <label for="offer-name">Nom de l’offre</label>
+
+            <input
+              id="offer-name"
+              type="text"
+              formControlName="name"
+              maxlength="200"
+              required
+            />
+
+            @if (fieldError(form.controls.name, 'name')) {
+              <small class="field-error">
+                {{ fieldError(form.controls.name, 'name') }}
+              </small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="offer-description">Description</label>
+
+            <textarea
+              id="offer-description"
+              formControlName="description"
+              rows="4"
+              maxlength="10000"
+            ></textarea>
+
+            @if (fieldError(form.controls.description, 'description')) {
+              <small class="field-error">
+                {{ fieldError(form.controls.description, 'description') }}
+              </small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="offer-price">Prix total en MAD</label>
+
+            <input
+              id="offer-price"
+              type="number"
+              formControlName="price"
+              min="0"
+              max="9999999999.99"
+              step="0.01"
+              required
+            />
+
+            @if (fieldError(form.controls.price, 'price')) {
+              <small class="field-error">
+                {{ fieldError(form.controls.price, 'price') }}
+              </small>
+            }
+          </div>
+
+          <section class="form-section">
+            <h3>Formations incluses</h3>
+
+            <div class="formation-picker">
+              <div class="field">
+                <label for="offer-formation-choice">
+                  Formation à ajouter
+                </label>
+
+                <select
+                  id="offer-formation-choice"
+                  [formControl]="formationChoice"
+                >
+                  <option value="">Sélectionner une formation</option>
+
+                  @for (
+                    option of availableFormations();
+                    track option.id
+                  ) {
+                    <option [value]="option.id">
+                      {{ option.title }} — {{ option.level }}
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <button
+                id="add-offer-formation"
+                type="button"
+                class="secondary"
+                [disabled]="busy() || !formationChoice.value"
+                (click)="addFormation()"
+              >
+                Ajouter
+              </button>
+            </div>
+
+            @if (availableFormations().length === 0) {
+              <p class="hint">
+                Aucune autre formation disponible à ajouter.
+              </p>
+            }
+
+            @if (formationsError()) {
+              <p class="field-error" data-testid="offer-formations-error">
+                {{ formationsError() }}
+              </p>
+            }
+
+            <div formArrayName="formations" class="formation-rows">
+              @for (
+                row of formationRows.controls;
+                track row;
+                let i = $index
+              ) {
+                <section
+                  class="formation-row"
+                  [formGroupName]="i"
+                  [attr.data-formation-id]="
+                    row.controls.formationId.value
+                  "
+                >
+                  @if (
+                    formationOption(row.controls.formationId.value);
+                    as option
+                  ) {
+                    <div class="formation-row-header">
+                      <div>
+                        <strong data-testid="included-formation-title">
+                          {{ option.title }}
+                        </strong>
+
+                        <p class="hint">
+                          {{ option.level }}
+
+                          @if (option.status === 'ARCHIVED') {
+                            — Formation archivée
+                          } @else if (option.status === 'DRAFT') {
+                            — Brouillon
+                          } @else {
+                            — Publiée
+                          }
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        class="danger"
+                        data-testid="remove-offer-formation"
+                        [attr.aria-label]="'Retirer ' + option.title"
+                        [disabled]="busy()"
+                        (click)="removeFormation(i)"
+                      >
+                        Retirer
+                      </button>
+                    </div>
+
+                    @if (option.status === 'ARCHIVED') {
+                      <p class="message warning">
+                        Cette formation était déjà incluse.
+                        Vous pouvez la conserver ou la retirer.
+                      </p>
+                    }
+                  }
+
+                  <div class="field">
+                    <label [for]="'offer-duration-' + i">
+                      Durée d’accès en mois
+                    </label>
+
+                    <input
+                      [id]="'offer-duration-' + i"
+                      type="number"
+                      formControlName="accessDurationMonths"
+                      data-testid="offer-formation-duration"
+                      min="1"
+                      max="120"
+                      step="1"
+                      required
+                    />
+
+                    @if (durationError(i)) {
+                      <small class="field-error">
+                        {{ durationError(i) }}
+                      </small>
+                    }
+                  </div>
+                </section>
+              } @empty {
+                <p class="empty-state">
+                  Ajoutez au moins une formation.
+                </p>
+              }
+            </div>
+          </section>
+
+          <section class="form-section">
+            <h3>Coaching externe</h3>
+
+            <label class="checkbox-label">
+              <input
+                id="offer-coaching-included"
+                type="checkbox"
+                formControlName="coachingIncluded"
+                (change)="onCoachingChange()"
+              />
+
+              Coaching inclus dans l’offre
+            </label>
+
+            @if (form.controls.coachingIncluded.value) {
+              <div class="field">
+                <label for="offer-coaching-sessions">
+                  Nombre de séances
+                </label>
+
+                <input
+                  id="offer-coaching-sessions"
+                  type="number"
+                  formControlName="coachingSessions"
+                  min="1"
+                  max="1000"
+                  step="1"
+                  required
+                />
+
+                @if (
+                  fieldError(
+                    form.controls.coachingSessions,
+                    'coachingSessions'
+                  )
+                ) {
+                  <small class="field-error">
+                    {{
+                      fieldError(
+                        form.controls.coachingSessions,
+                        'coachingSessions'
+                      )
+                    }}
+                  </small>
+                }
+              </div>
+
+              <div class="field">
+                <label for="offer-coaching-description">
+                  Description du coaching
+                </label>
+
+                <textarea
+                  id="offer-coaching-description"
+                  formControlName="coachingDescription"
+                  rows="4"
+                  maxlength="10000"
+                  required
+                ></textarea>
+
+                @if (
+                  fieldError(
+                    form.controls.coachingDescription,
+                    'coachingDescription'
+                  )
+                ) {
+                  <small class="field-error">
+                    {{
+                      fieldError(
+                        form.controls.coachingDescription,
+                        'coachingDescription'
+                      )
+                    }}
+                  </small>
+                }
+              </div>
+
+              <p class="hint">
+                Les séances se déroulent à l’extérieur de la plateforme.
+              </p>
+            }
+          </section>
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="secondary"
+              data-testid="cancel-offer"
+              [disabled]="busy()"
+              (click)="closeModal()"
+            >
+              Annuler
+            </button>
+
+            <button
+              id="save-offer"
+              type="submit"
+              [disabled]="busy() || form.invalid"
+            >
+              {{
+                working()
+                  ? 'Enregistrement…'
+                  : editingId()
+                    ? 'Enregistrer'
+                    : 'Créer l’offre'
+              }}
+            </button>
+          </footer>
+        </fieldset>
+      </form>
+    }
+
+    @if (modalMode() === 'details') {
+      @if (selectedOffer(); as offer) {
+        <section data-testid="offer-details">
+          <h3 data-testid="detail-offer-name">
+            {{ offer.name }}
+          </h3>
+
+          <p class="description" data-testid="detail-offer-description">
+            {{ offer.description || 'Aucune description.' }}
+          </p>
+
+          <p class="price" data-testid="detail-offer-price">
+            {{
+              offer.price
+                | currency: offer.currency : 'code' : '1.2-2'
+            }}
+          </p>
+
+          <section class="form-section">
+            <h3>Formations incluses</h3>
+
+            <div class="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Formation</th>
+                    <th scope="col">Niveau</th>
+                    <th scope="col">Durée</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  @for (
+                    formation of offer.formations;
+                    track formation.formationId
+                  ) {
+                    <tr
+                      [attr.data-detail-formation-id]="
+                        formation.formationId
+                      "
+                    >
+                      <td>
+                        {{ formation.title }}
+
+                        @if (formation.status === 'ARCHIVED') {
+                          <span class="archived-label">Archivée</span>
+                        }
+                      </td>
+
+                      <td>{{ formation.level }}</td>
+
+                      <td data-testid="detail-access-duration">
+                        {{ formation.accessDurationMonths }} mois
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <h3>Coaching</h3>
+
+            @if (offer.coachingIncluded) {
+              <p data-testid="detail-coaching-sessions">
+                {{ offer.coachingSessions }} séance(s)
+              </p>
+
+              <p
+                class="description"
+                data-testid="detail-coaching-description"
+              >
+                {{ offer.coachingDescription }}
+              </p>
+            } @else {
+              <p>Coaching non inclus.</p>
+            }
+          </section>
+
+          <dl class="details">
+            <div>
+              <dt>Création</dt>
+              <dd>
+                {{ offer.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+              </dd>
+            </div>
+
+            <div>
+              <dt>Dernière modification</dt>
+              <dd>
+                {{ offer.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+              </dd>
+            </div>
+          </dl>
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="secondary"
+              data-testid="close-offer-details"
+              (click)="closeModal()"
+            >
+              Fermer
+            </button>
+          </footer>
+        </section>
+      }
+    }
+  </div>
+</dialog>

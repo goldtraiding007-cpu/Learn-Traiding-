@@ -3,10 +3,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
+  DestroyRef,
   HostListener,
   inject,
   OnInit,
-  signal
+  signal,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -14,41 +15,55 @@ import {
   ReactiveFormsModule,
   ValidationErrors,
   ValidatorFn,
-  Validators
+  Validators,
 } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import {
   Role,
-  UserResponse
+  UserResponse,
 } from '../../../core/models/user.model';
+import {
+  OfferAssignmentSelection,
+} from '../../../core/models/offer-assignment.model';
+
 import { UserService } from '../../../core/services/user.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AuthStateService } from '../../../core/services/auth-state.service';
 
+import { OfferAssignmentFields } from '../offer-assignment-fields/offer-assignment-fields';
+import { ClientOfferAssignments } from '../client-offer-assignments/client-offer-assignments';
+
 type FieldName = 'firstName' | 'lastName' | 'email' | 'role';
 
 const notBlank: ValidatorFn = (
-  control: AbstractControl
+  control: AbstractControl,
 ): ValidationErrors | null => {
-  return typeof control.value === 'string'
-    && control.value.trim().length > 0
-      ? null
-      : { blank: true };
+  return typeof control.value === 'string' &&
+    control.value.trim().length > 0
+    ? null
+    : { blank: true };
 };
 
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [
+    ReactiveFormsModule,
+    DatePipe,
+    OfferAssignmentFields,
+    ClientOfferAssignments,
+  ],
   templateUrl: './users.html',
-  styleUrl: './users.scss'
+  styleUrl: './users.scss',
 })
 export class Users implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly userService = inject(UserService);
   private readonly auth = inject(AuthService);
   private readonly authState = inject(AuthStateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly users = signal<UserResponse[]>([]);
 
@@ -56,7 +71,7 @@ export class Users implements OnInit {
   readonly working = signal(false);
 
   readonly busy = computed(
-    () => this.loading() || this.working()
+    () => this.loading() || this.working(),
   );
 
   readonly success = signal('');
@@ -70,46 +85,72 @@ export class Users implements OnInit {
   readonly selectedUser = signal<UserResponse | null>(null);
   readonly pendingDisable = signal<UserResponse | null>(null);
 
+  readonly clientOffersUser = signal<UserResponse | null>(null);
+
+  readonly creationOfferSelection = signal<OfferAssignmentSelection>({
+    request: null,
+    valid: true,
+    loading: false,
+  });
+
+  readonly creationOfferBlocked = computed(
+    () =>
+      this.creationOfferSelection().loading ||
+      !this.creationOfferSelection().valid,
+  );
+
   readonly modalOpen = computed(
-    () => this.formOpen()
-      || this.selectedUser() !== null
-      || this.pendingDisable() !== null
+    () =>
+      this.formOpen() ||
+      this.selectedUser() !== null ||
+      this.pendingDisable() !== null ||
+      this.clientOffersUser() !== null,
   );
 
   readonly editingOwnAccount = computed(
-    () => this.editingId() !== null
-      && this.editingId() === this.auth.user()?.id
+    () =>
+      this.editingId() !== null &&
+      this.editingId() === this.auth.user()?.id,
   );
 
   readonly roles: Role[] = [
     'ADMIN',
     'CONTENT_MANAGER',
-    'USER'
+    'USER',
   ];
 
   readonly userForm = this.fb.nonNullable.group({
-    firstName: ['', [
-      Validators.required,
-      notBlank,
-      Validators.maxLength(100)
-    ]],
+    firstName: [
+      '',
+      [
+        Validators.required,
+        notBlank,
+        Validators.maxLength(100),
+      ],
+    ],
 
-    lastName: ['', [
-      Validators.required,
-      notBlank,
-      Validators.maxLength(100)
-    ]],
+    lastName: [
+      '',
+      [
+        Validators.required,
+        notBlank,
+        Validators.maxLength(100),
+      ],
+    ],
 
-    email: ['', [
-      Validators.required,
-      Validators.email,
-      Validators.maxLength(254)
-    ]],
+    email: [
+      '',
+      [
+        Validators.required,
+        Validators.email,
+        Validators.maxLength(254),
+      ],
+    ],
 
     role: this.fb.nonNullable.control<Role>(
       'USER',
-      Validators.required
-    )
+      Validators.required,
+    ),
   });
 
   ngOnInit(): void {
@@ -118,6 +159,11 @@ export class Users implements OnInit {
 
   @HostListener('document:keydown.escape')
   closeOnEscape(): void {
+    // Le composant enfant gère sa propre touche Échap.
+    if (this.clientOffersUser()) {
+      return;
+    }
+
     if (this.busy()) {
       return;
     }
@@ -143,7 +189,6 @@ export class Users implements OnInit {
     this.refreshList();
   }
 
-  // Ouvrir la modale de création.
   openCreate(): void {
     if (this.busy()) {
       return;
@@ -154,10 +199,19 @@ export class Users implements OnInit {
 
     this.selectedUser.set(null);
     this.pendingDisable.set(null);
+    this.clientOffersUser.set(null);
+
+    // Le composant d'offres doit terminer son initialisation
+    // avant d'autoriser l'enregistrement du nouveau USER.
+    this.creationOfferSelection.set({
+      request: null,
+      valid: false,
+      loading: true,
+    });
+
     this.formOpen.set(true);
   }
 
-  // Fermer la modale Ajouter / Modifier.
   closeForm(): void {
     if (this.busy()) {
       return;
@@ -172,32 +226,94 @@ export class Users implements OnInit {
     this.closeForm();
   }
 
-  // Charger puis afficher les détails.
+  openClientOffers(user: UserResponse): void {
+    if (this.busy() || user.role !== 'USER') {
+      return;
+    }
+
+    this.clearMessages();
+
+    this.formOpen.set(false);
+    this.selectedUser.set(null);
+    this.pendingDisable.set(null);
+
+    this.resetEditor();
+    this.clientOffersUser.set(user);
+  }
+
+  closeClientOffers(): void {
+    this.clientOffersUser.set(null);
+  }
+
+  onCreationOfferChange(
+    selection: OfferAssignmentSelection,
+  ): void {
+    // Ignorer un éventuel événement tardif d'un composant détruit.
+    if (
+      !this.formOpen() ||
+      this.editingId() !== null ||
+      this.userForm.controls.role.value !== 'USER'
+    ) {
+      return;
+    }
+
+    this.creationOfferSelection.set(selection);
+  }
+
+  resetCreationOffer(): void {
+    this.creationOfferSelection.set({
+      request: null,
+      valid: true,
+      loading: false,
+    });
+  }
+
+  onUserRoleChange(): void {
+    if (
+      this.editingId() === null &&
+      this.userForm.controls.role.value === 'USER'
+    ) {
+      this.creationOfferSelection.set({
+        request: null,
+        valid: false,
+        loading: true,
+      });
+    } else {
+      this.resetCreationOffer();
+    }
+
+    this.serverErrors.set({});
+  }
+
   viewUser(id: string): void {
     if (this.busy()) {
       return;
     }
 
     this.clearMessages();
-    this.resetEditor();
 
     this.formOpen.set(false);
     this.selectedUser.set(null);
     this.pendingDisable.set(null);
+    this.clientOffersUser.set(null);
+
+    this.resetEditor();
     this.working.set(true);
 
-    this.userService.getUserById(id)
+    this.userService
+      .getUserById(id)
       .pipe(
-        finalize(() => this.working.set(false))
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.working.set(false)),
       )
       .subscribe({
-        next: user => {
+        next: (user) => {
+          this.replaceUserInList(user);
           this.selectedUser.set(user);
         },
-
         error: (error: HttpErrorResponse) => {
           this.handleError(error);
-        }
+        },
       });
   }
 
@@ -210,93 +326,113 @@ export class Users implements OnInit {
     this.clearMessages();
   }
 
-  // Charger le compte puis ouvrir la modale de modification.
   editUser(id: string): void {
     if (this.busy()) {
       return;
     }
 
     this.clearMessages();
-    this.resetEditor();
 
     this.formOpen.set(false);
     this.selectedUser.set(null);
     this.pendingDisable.set(null);
+    this.clientOffersUser.set(null);
+
+    this.resetEditor();
     this.working.set(true);
 
-    this.userService.getUserById(id)
+    this.userService
+      .getUserById(id)
       .pipe(
-        finalize(() => this.working.set(false))
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.working.set(false)),
       )
       .subscribe({
-        next: user => {
+        next: (user) => {
+          this.replaceUserInList(user);
           this.editingId.set(user.id);
 
           this.userForm.reset({
             firstName: user.firstName,
             lastName: user.lastName,
             email: user.email,
-            role: user.role
+            role: user.role,
           });
 
           if (this.isOwnAccount(user)) {
-            this.userForm.controls.role.disable();
+            this.userForm.controls.role.disable({
+              emitEvent: false,
+            });
           }
 
           this.formOpen.set(true);
         },
-
         error: (error: HttpErrorResponse) => {
           this.handleError(error);
-        }
+        },
       });
   }
 
-  // Création ou modification selon editingId.
   saveUser(): void {
     if (this.busy() || !this.formOpen()) {
       return;
     }
 
     this.clearMessages();
+    this.userForm.markAllAsTouched();
 
     if (this.userForm.invalid) {
-      this.userForm.markAllAsTouched();
       return;
     }
 
-    // getRawValue inclut le rôle même si son champ est désactivé.
+    // Inclut le rôle même si le contrôle est désactivé.
     const values = this.userForm.getRawValue();
     const id = this.editingId();
+
+    if (
+      id === null &&
+      values.role === 'USER' &&
+      this.creationOfferBlocked()
+    ) {
+      this.error.set(
+        'Terminez la sélection de l’offre et vérifiez les durées.',
+      );
+      return;
+    }
 
     const operation$ = id
       ? this.userService.updateUser(id, {
           firstName: values.firstName.trim(),
           lastName: values.lastName.trim(),
-          role: values.role
+          role: values.role,
         })
       : this.userService.createUser({
           firstName: values.firstName.trim(),
           lastName: values.lastName.trim(),
           email: values.email.trim().toLowerCase(),
-          role: values.role
+          role: values.role,
+          offerAssignment:
+            values.role === 'USER'
+              ? this.creationOfferSelection().request
+              : null,
         });
 
     this.working.set(true);
 
     operation$
       .pipe(
-        finalize(() => this.working.set(false))
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.working.set(false)),
       )
       .subscribe({
-        next: savedUser => {
+        next: (savedUser) => {
           if (this.isOwnAccount(savedUser)) {
             this.authState.setUser({
               id: savedUser.id,
               firstName: savedUser.firstName,
               lastName: savedUser.lastName,
               email: savedUser.email,
-              role: savedUser.role
+              role: savedUser.role,
             });
           }
 
@@ -311,32 +447,32 @@ export class Users implements OnInit {
           this.success.set(
             id
               ? 'Compte modifié avec succès.'
-              : 'Compte créé avec succès.'
+              : 'Compte créé avec succès.',
           );
         },
-
         error: (error: HttpErrorResponse) => {
-          // La modale reste ouverte pour corriger les données.
+          // Conserver le formulaire et les durées en cas d'erreur.
           this.handleError(error);
-        }
+        },
       });
   }
 
-  // Ouvrir la confirmation de désactivation.
   askDisable(user: UserResponse): void {
     if (
-      this.busy()
-      || this.isOwnAccount(user)
-      || user.status === 'DISABLED'
+      this.busy() ||
+      this.isOwnAccount(user) ||
+      user.status === 'DISABLED'
     ) {
       return;
     }
 
     this.clearMessages();
-    this.resetEditor();
 
     this.formOpen.set(false);
     this.selectedUser.set(null);
+    this.clientOffersUser.set(null);
+
+    this.resetEditor();
     this.pendingDisable.set(user);
   }
 
@@ -353,10 +489,10 @@ export class Users implements OnInit {
     const user = this.pendingDisable();
 
     if (
-      !user
-      || this.busy()
-      || this.isOwnAccount(user)
-      || user.status === 'DISABLED'
+      !user ||
+      this.busy() ||
+      this.isOwnAccount(user) ||
+      user.status === 'DISABLED'
     ) {
       return;
     }
@@ -364,23 +500,22 @@ export class Users implements OnInit {
     this.clearMessages();
     this.working.set(true);
 
-    this.userService.disableUser(user.id)
+    this.userService
+      .disableUser(user.id)
       .pipe(
-        finalize(() => this.working.set(false))
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.working.set(false)),
       )
       .subscribe({
-        next: disabledUser => {
+        next: (disabledUser) => {
           this.replaceUserInList(disabledUser);
           this.pendingDisable.set(null);
 
-          this.success.set(
-            'Compte désactivé avec succès.'
-          );
+          this.success.set('Compte désactivé avec succès.');
         },
-
         error: (error: HttpErrorResponse) => {
           this.handleError(error);
-        }
+        },
       });
   }
 
@@ -398,8 +533,8 @@ export class Users implements OnInit {
     }
 
     if (
-      control.hasError('required')
-      || control.hasError('blank')
+      control.hasError('required') ||
+      control.hasError('blank')
     ) {
       return 'Ce champ est obligatoire.';
     }
@@ -419,30 +554,31 @@ export class Users implements OnInit {
     this.loading.set(true);
     this.listError.set('');
 
-    this.userService.getUsers()
+    this.userService
+      .getUsers()
       .pipe(
-        finalize(() => this.loading.set(false))
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
       )
       .subscribe({
-        next: users => {
+        next: (users) => {
           this.users.set(users);
         },
-
         error: (error: HttpErrorResponse) => {
           this.listError.set(this.errorMessage(error));
-        }
+        },
       });
   }
 
   private replaceUserInList(user: UserResponse): void {
-    this.users.update(users => {
+    this.users.update((users) => {
       const exists = users.some(
-        current => current.id === user.id
+        (current) => current.id === user.id,
       );
 
       return exists
-        ? users.map(current =>
-            current.id === user.id ? user : current
+        ? users.map((current) =>
+            current.id === user.id ? user : current,
           )
         : [user, ...users];
     });
@@ -452,16 +588,17 @@ export class Users implements OnInit {
     this.editingId.set(null);
 
     this.userForm.controls.role.enable({
-      emitEvent: false
+      emitEvent: false,
     });
 
     this.userForm.reset({
       firstName: '',
       lastName: '',
       email: '',
-      role: 'USER'
+      role: 'USER',
     });
 
+    this.resetCreationOffer();
     this.serverErrors.set({});
   }
 
@@ -474,13 +611,17 @@ export class Users implements OnInit {
   private handleError(error: HttpErrorResponse): void {
     if (error.status === 400) {
       this.serverErrors.set(
-        error.error?.fieldErrors ?? {}
+        error.error?.fieldErrors ?? {},
       );
     }
 
     this.error.set(this.errorMessage(error));
 
-    if (error.status === 404) {
+    // Une erreur 404 pendant une création peut concerner l'offre.
+    // Conserver alors le formulaire pour permettre sa correction.
+    const creating = this.formOpen() && this.editingId() === null;
+
+    if (error.status === 404 && !creating) {
       this.formOpen.set(false);
       this.selectedUser.set(null);
       this.pendingDisable.set(null);
@@ -495,8 +636,18 @@ export class Users implements OnInit {
       case 0:
         return 'Impossible de contacter le serveur.';
 
-      case 400:
-        return 'Vérifiez les données envoyées.';
+      case 400: {
+        const fields = error.error?.fieldErrors as
+          Record<string, string> | undefined;
+
+        const offerError = fields
+          ? Object.entries(fields).find(([key]) =>
+              key.startsWith('offerAssignment'),
+            )?.[1]
+          : undefined;
+
+        return offerError ?? 'Vérifiez les données envoyées.';
+      }
 
       case 401:
         return 'Votre session a expiré. Reconnectez-vous.';
@@ -505,11 +656,16 @@ export class Users implements OnInit {
         return 'Accès refusé ou jeton CSRF invalide.';
 
       case 404:
-        return "Le compte demandé n'existe plus.";
+        return (
+          error.error?.message ??
+          "Le compte ou l’offre demandé n’existe plus."
+        );
 
       case 409:
-        return error.error?.message
-          ?? "Cette opération n'est pas autorisée.";
+        return (
+          error.error?.message ??
+          "Cette opération n'est pas autorisée."
+        );
 
       default:
         return 'Une erreur est survenue. Réessayez.';

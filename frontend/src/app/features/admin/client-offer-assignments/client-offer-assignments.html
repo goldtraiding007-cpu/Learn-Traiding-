@@ -1,0 +1,474 @@
+<dialog
+  #assignmentsDialog
+  class="assignments-dialog"
+  aria-labelledby="client-subscriptions-title"
+  (cancel)="onDialogCancel($event)"
+>
+  <header class="modal-header">
+    <div>
+      <h2 id="client-subscriptions-title">
+        Abonnements du client
+      </h2>
+
+      <p data-testid="client-offers-identity">
+        {{ currentClient().firstName }}
+        {{ currentClient().lastName }}
+        — {{ currentClient().email }}
+      </p>
+
+      <p>
+        Statut du compte :
+        <strong data-testid="subscription-client-status">
+          {{ currentClient().status }}
+        </strong>
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="close-button"
+      aria-label="Fermer la fenêtre"
+      data-testid="close-client-offers"
+      [disabled]="working()"
+      (click)="close()"
+    >
+      ×
+    </button>
+  </header>
+
+  <div class="modal-body">
+    @if (success()) {
+      <p
+        class="message success"
+        data-testid="offer-assignment-success"
+        role="status"
+      >
+        {{ success() }}
+      </p>
+    }
+
+    @if (error()) {
+      <p
+        class="message error"
+        data-testid="offer-assignment-error"
+        role="alert"
+      >
+        {{ error() }}
+      </p>
+    }
+
+    <div class="section-header">
+      <h3>Suivi des abonnements</h3>
+
+      <button
+        type="button"
+        class="secondary"
+        data-testid="refresh-client-offers"
+        [disabled]="busy()"
+        (click)="loadSubscriptions()"
+      >
+        {{ loading() ? 'Actualisation…' : 'Actualiser' }}
+      </button>
+    </div>
+
+    @if (loadFailed() && tracking()) {
+      <p class="message warning">
+        L’actualisation a échoué.
+        Les informations affichées correspondent au dernier
+        chargement réussi.
+      </p>
+    }
+
+    @if (loading() && !tracking()) {
+      <p role="status">Chargement du suivi…</p>
+    }
+
+    @if (tracking(); as data) {
+      <p class="evaluation-date" data-testid="subscriptions-evaluated-at">
+        États calculés le
+        {{ data.evaluatedAt | date: 'dd/MM/yyyy HH:mm:ss' }}.
+        Actualisez pour obtenir les états actuels.
+      </p>
+
+      @if (summary(); as counters) {
+        <section class="summary-grid" aria-label="Résumé des offres">
+          <article class="summary-card">
+            <span>Total des offres</span>
+            <strong data-testid="subscriptions-total">
+              {{ counters.totalOffers }}
+            </strong>
+          </article>
+
+          <article class="summary-card pending">
+            <span>En attente</span>
+            <strong data-testid="subscriptions-pending">
+              {{ counters.pendingOffers }}
+            </strong>
+          </article>
+
+          <article class="summary-card active">
+            <span>Actives</span>
+            <strong data-testid="subscriptions-active">
+              {{ counters.activeOffers }}
+            </strong>
+          </article>
+
+          <article class="summary-card expired">
+            <span>Expirées</span>
+            <strong data-testid="subscriptions-expired">
+              {{ counters.expiredOffers }}
+            </strong>
+          </article>
+        </section>
+
+        <section class="access-summary">
+          <h4>Droits de formation</h4>
+
+          <div class="access-counters">
+            <span>
+              Total :
+              <strong data-testid="formation-accesses-total">
+                {{ counters.totalFormationAccesses }}
+              </strong>
+            </span>
+
+            <span>
+              En attente :
+              <strong data-testid="formation-accesses-pending">
+                {{ counters.pendingFormationAccesses }}
+              </strong>
+            </span>
+
+            <span>
+              Actifs :
+              <strong data-testid="formation-accesses-active">
+                {{ counters.activeFormationAccesses }}
+              </strong>
+            </span>
+
+            <span>
+              Expirés :
+              <strong data-testid="formation-accesses-expired">
+                {{ counters.expiredFormationAccesses }}
+              </strong>
+            </span>
+          </div>
+
+          <p class="expiration-notice">
+            <strong data-testid="formation-accesses-expiring-soon">
+              {{ counters.expiringSoonFormationAccesses }}
+            </strong>
+            droit(s) actif(s) expire(nt) dans les
+            {{ data.expiringSoonThresholdDays }} prochains jours.
+          </p>
+
+          <p class="hint">
+            Une même formation accordée par plusieurs offres
+            représente plusieurs droits.
+          </p>
+        </section>
+      }
+
+      @if (currentClient().status === 'DISABLED') {
+        <p class="message warning">
+          Ce compte est désactivé. L’historique reste consultable
+          et les durées continuent de s’écouler.
+        </p>
+      }
+
+      <section class="filters" aria-label="Filtres des abonnements">
+        <div class="field">
+          <label for="subscription-search">
+            Rechercher une offre ou une formation
+          </label>
+
+          <input
+            id="subscription-search"
+            type="search"
+            data-testid="subscription-search"
+            [value]="search()"
+            (input)="onSearchChange($event)"
+          />
+        </div>
+
+        <div class="field">
+          <label for="subscription-status">État de l’offre</label>
+
+          <select
+            id="subscription-status"
+            data-testid="subscription-status-filter"
+            [value]="statusFilter()"
+            (change)="onStatusFilterChange($event)"
+          >
+            <option value="ALL">Tous les états</option>
+            <option value="PENDING_ACTIVATION">En attente</option>
+            <option value="ACTIVE">Active</option>
+            <option value="EXPIRED">Expirée</option>
+          </select>
+        </div>
+
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            data-testid="subscription-expiring-soon-filter"
+            [checked]="expiringSoonOnly()"
+            (change)="onExpiringSoonChange($event)"
+          />
+
+          Avec une expiration prochaine
+        </label>
+
+        <button
+          type="button"
+          class="secondary"
+          data-testid="reset-subscription-filters"
+          (click)="resetFilters()"
+        >
+          Réinitialiser les filtres
+        </button>
+      </section>
+
+      <p class="results-count" data-testid="subscriptions-results-count">
+        {{ filteredAssignments().length }} offre(s) affichée(s)
+        sur {{ assignments().length }}.
+      </p>
+
+      <p class="hint">
+        Les compteurs ci-dessus concernent tout l’historique,
+        indépendamment des filtres.
+      </p>
+
+      <div class="assignment-list">
+        @for (
+          assignment of filteredAssignments();
+          track assignment.id
+        ) {
+          <article
+            class="assignment-card"
+            [attr.data-assignment-id]="assignment.id"
+          >
+            <div class="assignment-header">
+              <h4 data-testid="assigned-offer-name">
+                {{ assignment.offerName }}
+              </h4>
+
+              <span
+                class="badge"
+                data-testid="assigned-offer-status"
+                [attr.data-status]="assignment.status"
+              >
+                {{ offerStatusLabel(assignment.status) }}
+              </span>
+            </div>
+
+            <p class="description">
+              {{ assignment.offerDescription || 'Aucune description.' }}
+            </p>
+
+            <dl class="assignment-information">
+              <div>
+                <dt>Prix accordé</dt>
+                <dd data-testid="assigned-offer-price">
+                  {{
+                    assignment.price
+                      | currency: assignment.currency : 'code' : '1.2-2'
+                  }}
+                </dd>
+              </div>
+
+              <div>
+                <dt>Date d’attribution</dt>
+                <dd data-testid="assigned-offer-date">
+                  {{
+                    assignment.assignedAt
+                      | date: 'dd/MM/yyyy HH:mm'
+                  }}
+                </dd>
+              </div>
+
+              <div>
+                <dt>Activation</dt>
+                <dd data-testid="assigned-offer-activation">
+                  @if (assignment.activatedAt) {
+                    {{
+                      assignment.activatedAt
+                        | date: 'dd/MM/yyyy HH:mm'
+                    }}
+                  } @else {
+                    En attente de première connexion
+                  }
+                </dd>
+              </div>
+            </dl>
+
+            <div class="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Formation</th>
+                    <th scope="col">Durée</th>
+                    <th scope="col">Début</th>
+                    <th scope="col">Fin</th>
+                    <th scope="col">État du droit</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  @for (
+                    formation of assignment.formations;
+                    track formation.id
+                  ) {
+                    <tr
+                      [attr.data-assigned-formation-id]="
+                        formation.formationId
+                      "
+                      [class.expiring-row]="formation.expiresSoon"
+                    >
+                      <td data-testid="assigned-formation-title">
+                        {{ formation.title }}
+                      </td>
+
+                      <td data-testid="assigned-duration">
+                        {{ formation.accessDurationMonths }} mois
+                      </td>
+
+                      <td data-testid="assigned-start">
+                        @if (formation.startsAt) {
+                          {{
+                            formation.startsAt
+                              | date: 'dd/MM/yyyy HH:mm'
+                          }}
+                        } @else {
+                          En attente
+                        }
+                      </td>
+
+                      <td data-testid="assigned-expiration">
+                        @if (formation.expiresAt) {
+                          {{
+                            formation.expiresAt
+                              | date: 'dd/MM/yyyy HH:mm'
+                          }}
+                        } @else {
+                          En attente
+                        }
+
+                        @if (formation.expiresSoon) {
+                          <small
+                            class="expires-soon-label"
+                            data-testid="assigned-expires-soon"
+                          >
+                            Expire bientôt
+                          </small>
+                        }
+                      </td>
+
+                      <td>
+                        <span
+                          class="badge"
+                          data-testid="assigned-access-status"
+                          [attr.data-status]="formation.status"
+                        >
+                          {{ accessStatusLabel(formation.status) }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (assignment.coachingIncluded) {
+              <section class="coaching-section">
+                <h5>Coaching externe inclus</h5>
+
+                <p data-testid="assigned-coaching-sessions">
+                  {{ assignment.coachingSessions }} séance(s)
+                </p>
+
+                <p class="description">
+                  {{ assignment.coachingDescription }}
+                </p>
+              </section>
+            }
+          </article>
+        } @empty {
+          <p class="empty-state" data-testid="subscriptions-empty">
+            @if (assignments().length === 0) {
+              Aucune offre attribuée à ce client.
+            } @else {
+              Aucun abonnement ne correspond aux filtres.
+            }
+          </p>
+        }
+      </div>
+
+      <p class="message info">
+        Un droit actif ne garantit pas l’accès immédiat au contenu :
+        le statut du compte, la disponibilité de la formation
+        et les prérequis restent applicables.
+      </p>
+    }
+
+    @if (tracking() && !eligibleClient()) {
+      <p class="message warning">
+        Aucune nouvelle attribution possible pour ce compte.
+        Le bénéficiaire doit avoir le rôle USER et ne pas être désactivé.
+      </p>
+    }
+
+    @if (
+      tracking() &&
+      eligibleClient() &&
+      !formOpen()
+    ) {
+      <button
+        type="button"
+        data-testid="open-offer-assignment"
+        [disabled]="busy() || loadFailed()"
+        (click)="openAssignmentForm()"
+      >
+        Attribuer une offre
+      </button>
+    }
+
+    @if (formOpen()) {
+      <section class="new-assignment">
+        <h3>Nouvelle attribution</h3>
+
+        <app-offer-assignment-fields
+          [required]="true"
+          [disabled]="working() || loading()"
+          (selectionChange)="onSelectionChange($event)"
+        />
+
+        <p class="hint">
+          Les conditions de l’offre sont copiées lors de l’attribution.
+          Une modification ultérieure du catalogue ne changera pas
+          cette attribution.
+        </p>
+
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="secondary"
+            data-testid="cancel-offer-assignment"
+            [disabled]="working()"
+            (click)="cancelAssignment()"
+          >
+            Annuler
+          </button>
+
+          <button
+            type="button"
+            data-testid="confirm-offer-assignment"
+            [disabled]="!canAssign()"
+            (click)="assign()"
+          >
+            {{ working() ? 'Attribution…' : 'Confirmer l’attribution' }}
+          </button>
+        </footer>
+      </section>
+    }
+  </div>
+</dialog>

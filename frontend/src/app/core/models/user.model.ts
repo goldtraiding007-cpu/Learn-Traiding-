@@ -1,3 +1,5 @@
+import type { AssignOfferRequest } from './offer-assignment.model';
+
 export type Role = 'ADMIN' | 'CONTENT_MANAGER' | 'USER';
 
 export type AccountStatus = 'INVITED' | 'ACTIVE' | 'DISABLED';
@@ -7,6 +9,7 @@ export interface CreateUserRequest {
   lastName: string;
   email: string;
   role: Role;
+  offerAssignment?: AssignOfferRequest | null;
 }
 
 export interface UpdateUserRequest {

@@ -1,6 +1,6 @@
 package com.tradingacademy.api.invitation.service;
 
-import com.tradingacademy.api.exception.InvalidInvitationException;
+import com.tradingacademy.api.invitation.exception.InvalidInvitationException;
 import com.tradingacademy.api.exception.InvalidPasswordException;
 import com.tradingacademy.api.invitation.dto.AcceptInvitationRequest;
 import com.tradingacademy.api.invitation.entity.AccountInvitation;

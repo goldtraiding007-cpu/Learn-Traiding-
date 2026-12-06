@@ -1,0 +1,152 @@
+<section class="offer-assignment-fields">
+  @if (error()) {
+    <p class="message error" role="alert">
+      {{ error() }}
+    </p>
+
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="disabled || loadingOffers() || loadingDetails()"
+      (click)="loadOffers()"
+    >
+      Recharger les offres
+    </button>
+  }
+
+  <fieldset
+    [disabled]="disabled || loadingOffers() || loadingDetails()"
+  >
+    <div class="field">
+      <label>
+        Offre commerciale {{ required ? '*' : '(facultatif)' }}
+
+        <select
+          [formControl]="offerIdControl"
+          data-testid="assignment-offer"
+        >
+          <option value="">
+            {{ required ? 'Sélectionner une offre' : 'Aucune offre' }}
+          </option>
+
+          @for (offer of offers(); track offer.id) {
+            <option [value]="offer.id">
+              {{ offer.name }} —
+              {{ offer.price | currency: offer.currency : 'code' : '1.2-2' }}
+            </option>
+          }
+        </select>
+      </label>
+    </div>
+  </fieldset>
+
+  @if (loadingOffers() || loadingDetails()) {
+    <p role="status">Chargement des offres…</p>
+  }
+
+  @if (!loadingOffers() && !error() && offers().length === 0) {
+    <p class="message info">
+      Aucune offre attribuable.
+      Une offre doit contenir uniquement des formations publiées.
+    </p>
+  }
+
+  @if (selectedOffer(); as offer) {
+    <section class="offer-summary">
+      <h4 data-testid="assignment-offer-name">
+        {{ offer.name }}
+      </h4>
+
+      <p class="description">{{ offer.description }}</p>
+
+      <p data-testid="assignment-offer-price">
+        {{ offer.price | currency: offer.currency : 'code' : '1.2-2' }}
+      </p>
+
+      @if (offer.coachingIncluded) {
+        <p>
+          Coaching externe : {{ offer.coachingSessions }} séance(s).
+        </p>
+
+        <p class="description">
+          {{ offer.coachingDescription }}
+        </p>
+      } @else {
+        <p>Coaching non inclus.</p>
+      }
+    </section>
+
+    <fieldset [disabled]="disabled || loadingDetails()">
+      <div class="common-duration">
+        <div class="field">
+          <label>
+            Durée commune en mois
+
+            <input
+              type="number"
+              [formControl]="commonDuration"
+              min="1"
+              max="120"
+              step="1"
+              data-testid="assignment-common-duration"
+            />
+          </label>
+        </div>
+
+        <button
+          type="button"
+          class="secondary"
+          data-testid="apply-assignment-duration"
+          [disabled]="commonDuration.invalid || disabled"
+          (click)="applyDurationToAll()"
+        >
+          Appliquer à toutes
+        </button>
+      </div>
+
+      <div [formGroup]="durationsForm">
+        <div formArrayName="formations" class="formation-list">
+          @for (row of rows.controls; track row; let i = $index) {
+            <div
+              class="formation-row"
+              [formGroupName]="i"
+              [attr.data-formation-id]="row.controls.formationId.value"
+            >
+              <strong data-testid="assignment-formation-title">
+                {{ row.controls.title.value }}
+              </strong>
+
+              <div class="field">
+                <label>
+                  Durée d’accès en mois
+
+                  <input
+                    type="number"
+                    formControlName="accessDurationMonths"
+                    min="1"
+                    max="120"
+                    step="1"
+                    required
+                    data-testid="assignment-formation-duration"
+                  />
+                </label>
+
+                @if (durationError(i)) {
+                  <small class="field-error">
+                    {{ durationError(i) }}
+                  </small>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </fieldset>
+
+    <p class="hint">
+      Les durées commencent à la première connexion du client,
+      ou immédiatement s’il s’est déjà connecté.
+      Les prérequis des formations restent applicables.
+    </p>
+  }
+</section>

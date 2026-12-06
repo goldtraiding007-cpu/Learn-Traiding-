@@ -1,7 +1,7 @@
 package com.tradingacademy.api.formation.service;
 
-import com.tradingacademy.api.exception.FormationNotFoundException;
-import com.tradingacademy.api.exception.FormationOperationNotAllowedException;
+import com.tradingacademy.api.formation.exception.FormationNotFoundException;
+import com.tradingacademy.api.formation.exception.FormationOperationNotAllowedException;
 import com.tradingacademy.api.formation.dto.CreateFormationRequest;
 import com.tradingacademy.api.formation.dto.FormationResponse;
 import com.tradingacademy.api.formation.dto.UpdateFormationRequest;

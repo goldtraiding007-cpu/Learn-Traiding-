@@ -47,6 +47,15 @@ export const routes: Routes = [
             .then(component => component.Users),
       },
       {
+        path: 'admin/offers',
+        data: {
+          roles: ['ADMIN'],
+        },
+        loadComponent: () =>
+          import('./features/admin/offers/offers')
+            .then(component => component.Offers),
+      },
+      {
         path: 'management/formations',
         data: {
           roles: ['ADMIN', 'CONTENT_MANAGER'],
