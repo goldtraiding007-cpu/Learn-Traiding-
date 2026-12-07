@@ -60,12 +60,21 @@
       </a>
     }
 
-    @if (user.role === 'USER') {
+    @if (auth.user()?.role === 'USER') {
       <a
         routerLink="/client"
         routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
       >
         Mon espace
+      </a>
+
+      <a
+        id="nav-my-subscriptions"
+        routerLink="/client/subscriptions"
+        routerLinkActive="active"
+      >
+        Mes abonnements
       </a>
     }
   </nav>

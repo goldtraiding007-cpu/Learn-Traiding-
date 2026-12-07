@@ -1,0 +1,427 @@
+<main class="page">
+  <a
+    class="back-link"
+    routerLink="/client"
+    data-testid="back-to-client-home"
+  >
+    ← Retour à mon espace
+  </a>
+
+  <header class="page-header">
+    <div>
+      <h1>Mes abonnements</h1>
+      <p>
+        Retrouvez vos offres, vos droits de formation
+        et leurs dates d’expiration.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      data-testid="refresh-my-subscriptions"
+      [disabled]="loading()"
+      (click)="loadSubscriptions()"
+    >
+      {{ loading() ? 'Actualisation…' : 'Actualiser' }}
+    </button>
+  </header>
+
+  @if (error()) {
+    <p
+      class="message error"
+      data-testid="my-subscriptions-error"
+      role="alert"
+    >
+      {{ error() }}
+    </p>
+  }
+
+  @if (loading() && !data()) {
+    <p role="status">Chargement de vos abonnements…</p>
+  }
+
+  @if (data(); as response) {
+    @if (error()) {
+      <p class="message warning">
+        Les informations ci-dessous correspondent
+        au dernier chargement réussi.
+      </p>
+    }
+
+    <p
+      class="help"
+      data-testid="my-subscriptions-evaluated-at"
+    >
+      États calculés le
+      {{ response.evaluatedAt | date: 'dd/MM/yyyy HH:mm:ss' }}.
+      Utilisez Actualiser pour obtenir les états actuels.
+    </p>
+
+    @if (summary(); as counters) {
+      <section
+        class="summary-grid"
+        aria-label="Résumé de mes abonnements"
+      >
+        <article class="summary-card">
+          <span>Mes offres</span>
+          <strong data-testid="my-subscriptions-total">
+            {{ counters.totalOffers }}
+          </strong>
+        </article>
+
+        <article class="summary-card active">
+          <span>Actives</span>
+          <strong data-testid="my-subscriptions-active">
+            {{ counters.activeOffers }}
+          </strong>
+        </article>
+
+        <article class="summary-card pending">
+          <span>En attente</span>
+          <strong data-testid="my-subscriptions-pending">
+            {{ counters.pendingOffers }}
+          </strong>
+        </article>
+
+        <article class="summary-card expired">
+          <span>Expirées</span>
+          <strong data-testid="my-subscriptions-expired">
+            {{ counters.expiredOffers }}
+          </strong>
+        </article>
+      </section>
+
+      <section class="card">
+        <h2>Mes droits de formation</h2>
+
+        <div class="access-counters">
+          <span>
+            Total :
+            <strong data-testid="my-accesses-total">
+              {{ counters.totalFormationAccesses }}
+            </strong>
+          </span>
+
+          <span>
+            Actifs :
+            <strong data-testid="my-accesses-active">
+              {{ counters.activeFormationAccesses }}
+            </strong>
+          </span>
+
+          <span>
+            En attente :
+            <strong data-testid="my-accesses-pending">
+              {{ counters.pendingFormationAccesses }}
+            </strong>
+          </span>
+
+          <span>
+            Expirés :
+            <strong data-testid="my-accesses-expired">
+              {{ counters.expiredFormationAccesses }}
+            </strong>
+          </span>
+        </div>
+
+        @if (counters.expiringSoonFormationAccesses > 0) {
+          <p
+            class="message warning"
+            data-testid="my-expiring-soon-notice"
+          >
+            {{ counters.expiringSoonFormationAccesses }}
+            droit(s) actif(s) expire(nt) dans les
+            {{ response.expiringSoonThresholdDays }} prochains jours.
+          </p>
+        }
+
+        <p class="help">
+          Une même formation peut être incluse dans plusieurs offres.
+          Chaque attribution possède sa propre période d’accès.
+        </p>
+      </section>
+    }
+
+    @if (subscriptions().length === 0) {
+      <section class="card">
+        <p
+          class="empty-state"
+          data-testid="my-subscriptions-empty"
+        >
+          Vous ne disposez d’aucun abonnement.
+        </p>
+      </section>
+    } @else {
+      <section class="card">
+        <h2>Rechercher dans mes abonnements</h2>
+
+        <div class="filters">
+          <div class="field">
+            <label for="my-subscription-search">
+              Offre ou formation
+            </label>
+
+            <input
+              id="my-subscription-search"
+              type="search"
+              placeholder="Rechercher…"
+              data-testid="my-subscription-search"
+              [value]="search()"
+              (input)="onSearchChange($event)"
+            />
+          </div>
+
+          <div class="field">
+            <label for="my-subscription-status">
+              État de l’offre
+            </label>
+
+            <select
+              id="my-subscription-status"
+              data-testid="my-subscription-status-filter"
+              [value]="statusFilter()"
+              (change)="onStatusChange($event)"
+            >
+              <option value="ALL">Tous les états</option>
+              <option value="ACTIVE">Active</option>
+              <option value="PENDING_ACTIVATION">En attente</option>
+              <option value="EXPIRED">Expirée</option>
+            </select>
+          </div>
+
+          <label class="checkbox-label">
+            <input
+              type="checkbox"
+              data-testid="my-subscription-expiration-filter"
+              [checked]="expiringSoonOnly()"
+              (change)="onExpirationChange($event)"
+            />
+
+            Avec une expiration prochaine
+          </label>
+
+          <button
+            type="button"
+            class="secondary"
+            data-testid="reset-my-subscription-filters"
+            (click)="resetFilters()"
+          >
+            Réinitialiser les filtres
+          </button>
+        </div>
+
+        <p
+          class="help"
+          data-testid="my-subscription-results-count"
+        >
+          {{ filteredSubscriptions().length }} offre(s) affichée(s)
+          sur {{ subscriptions().length }}.
+        </p>
+
+        <p class="help">
+          Les compteurs concernent tous vos abonnements,
+          indépendamment des filtres.
+        </p>
+      </section>
+
+      <section
+        class="subscriptions-list"
+        aria-label="Liste de mes abonnements"
+      >
+        @for (
+          subscription of filteredSubscriptions();
+          track subscription.id
+        ) {
+          <article
+            class="card subscription-card"
+            [attr.data-subscription-id]="subscription.id"
+          >
+            <header class="subscription-header">
+              <h2 data-testid="my-offer-name">
+                {{ subscription.offerName }}
+              </h2>
+
+              <span
+                class="badge"
+                data-testid="my-offer-status"
+                [attr.data-status]="subscription.status"
+              >
+                {{ offerStatusLabel(subscription.status) }}
+              </span>
+            </header>
+
+            @if (subscription.offerDescription) {
+              <p
+                class="description"
+                data-testid="my-offer-description"
+              >
+                {{ subscription.offerDescription }}
+              </p>
+            }
+
+            <dl class="details-grid">
+              <div>
+                <dt>Prix accordé</dt>
+                <dd data-testid="my-offer-price">
+                  {{
+                    subscription.price
+                      | currency: subscription.currency : 'code' : '1.2-2'
+                  }}
+                </dd>
+              </div>
+
+              <div>
+                <dt>Date d’attribution</dt>
+                <dd data-testid="my-offer-assigned-at">
+                  {{
+                    subscription.assignedAt
+                      | date: 'dd/MM/yyyy HH:mm'
+                  }}
+                </dd>
+              </div>
+
+              <div>
+                <dt>Activation</dt>
+                <dd data-testid="my-offer-activated-at">
+                  @if (subscription.activatedAt) {
+                    {{
+                      subscription.activatedAt
+                        | date: 'dd/MM/yyyy HH:mm'
+                    }}
+                  } @else {
+                    En attente d’activation
+                  }
+                </dd>
+              </div>
+            </dl>
+
+            <h3>Formations incluses</h3>
+
+            <div class="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Formation</th>
+                    <th scope="col">Durée</th>
+                    <th scope="col">Début</th>
+                    <th scope="col">Expiration</th>
+                    <th scope="col">État du droit</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  @for (
+                    formation of subscription.formations;
+                    track formation.id
+                  ) {
+                    <tr
+                      [attr.data-access-id]="formation.id"
+                      [attr.data-formation-id]="formation.formationId"
+                      [class.expiring-row]="formation.expiresSoon"
+                    >
+                      <td data-testid="my-formation-title">
+                        {{ formation.title }}
+                      </td>
+
+                      <td data-testid="my-access-duration">
+                        {{ formation.accessDurationMonths }} mois
+                      </td>
+
+                      <td data-testid="my-access-start">
+                        @if (formation.startsAt) {
+                          {{
+                            formation.startsAt
+                              | date: 'dd/MM/yyyy HH:mm'
+                          }}
+                        } @else {
+                          En attente
+                        }
+                      </td>
+
+                      <td>
+                        <span data-testid="my-access-expiration">
+                          @if (formation.expiresAt) {
+                            {{
+                              formation.expiresAt
+                                | date: 'dd/MM/yyyy HH:mm'
+                            }}
+                          } @else {
+                            En attente
+                          }
+                        </span>
+
+                        @if (formation.expiresSoon) {
+                          <small
+                            class="expires-soon-label"
+                            data-testid="my-access-expires-soon"
+                          >
+                            Expire dans les
+                            {{ response.expiringSoonThresholdDays }}
+                            prochains jours
+                          </small>
+                        }
+                      </td>
+
+                      <td>
+                        <span
+                          class="badge"
+                          data-testid="my-access-status"
+                          [attr.data-status]="formation.status"
+                        >
+                          {{ accessStatusLabel(formation.status) }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <section class="coaching-section">
+              <h3>Coaching externe</h3>
+
+              @if (subscription.coachingIncluded) {
+                <p data-testid="my-coaching-sessions">
+                  {{ subscription.coachingSessions }}
+                  séance(s) incluse(s).
+                </p>
+
+                <p
+                  class="description"
+                  data-testid="my-coaching-description"
+                >
+                  {{ subscription.coachingDescription }}
+                </p>
+
+                <p class="help">
+                  Les séances sont organisées à l’extérieur
+                  de la plateforme.
+                </p>
+              } @else {
+                <p data-testid="my-coaching-not-included">
+                  Coaching non inclus dans cette offre.
+                </p>
+              }
+            </section>
+          </article>
+        } @empty {
+          <section class="card">
+            <p
+              class="empty-state"
+              data-testid="my-subscriptions-no-results"
+            >
+              Aucun abonnement ne correspond aux filtres.
+            </p>
+          </section>
+        }
+      </section>
+
+      <p class="message info">
+        Un droit actif indique que votre période d’accès est valide.
+        Les prérequis et la disponibilité de la formation
+        restent applicables. Les dates d’expiration continuent
+        de s’appliquer même si une formation est verrouillée.
+      </p>
+    }
+  }
+</main>

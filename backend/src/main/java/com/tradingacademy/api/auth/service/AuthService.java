@@ -3,86 +3,118 @@ package com.tradingacademy.api.auth.service;
 import com.tradingacademy.api.auth.dto.AuthenticatedUserResponse;
 import com.tradingacademy.api.offerassignment.service.OfferAssignmentActivationService;
 import com.tradingacademy.api.user.entity.UserAccount;
-import com.tradingacademy.api.user.enums.AccountStatus;
 import com.tradingacademy.api.user.repository.UserAccountRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 
 @Service
 public class AuthService {
 
-    private final UserAccountRepository userAccountRepository;
+    private final UserAccountRepository users;
     private final OfferAssignmentActivationService offerActivation;
+    private final EntityManager entityManager;
+    private final Clock clock;
 
     public AuthService(
-            UserAccountRepository userAccountRepository,
-            OfferAssignmentActivationService offerActivation
+            UserAccountRepository users,
+            OfferAssignmentActivationService offerActivation,
+            EntityManager entityManager,
+            Clock clock
     ) {
-        this.userAccountRepository = userAccountRepository;
+        this.users = users;
         this.offerActivation = offerActivation;
+        this.entityManager = entityManager;
+        this.clock = clock;
     }
 
+    /*
+     * Appelée uniquement après authentification réussie
+     * par AuthenticationManager.
+     */
     @Transactional
     public AuthenticatedUserResponse recordSuccessfulLogin(
             String email,
-            long authenticatedVersion
+            long authenticatedCredentialsVersion
     ) {
-        UserAccount existing = findActiveAccount(email);
+        UserAccount found = users.findByEmailIgnoreCase(email)
+                .orElseThrow(this::authenticationRejected);
 
-        UserAccount user = userAccountRepository
-                .findByIdForUpdate(existing.getId())
-                .orElseThrow(this::invalidCredentials);
+        UserAccount account = users.findByIdForUpdate(found.getId())
+                .orElseThrow(this::authenticationRejected);
 
-        if (user.getStatus() != AccountStatus.ACTIVE
-                || user.getCredentialsVersion() != authenticatedVersion) {
-            throw invalidCredentials();
+        /*
+         * Le compte a déjà pu être chargé avant l'acquisition du verrou.
+         * Rafraîchir pour vérifier les valeurs actuelles en base.
+         */
+        entityManager.refresh(
+                account,
+                LockModeType.PESSIMISTIC_WRITE
+        );
+
+        if (!"ACTIVE".equals(account.getStatus().name())) {
+            throw authenticationRejected();
         }
 
-        if (user.getFirstLoginAt() == null) {
-            user.setFirstLoginAt(Instant.now());
+        if (
+                account.getCredentialsVersion()
+                        != authenticatedCredentialsVersion
+        ) {
+            throw authenticationRejected();
         }
 
-        Instant now = Instant.now();
+        if (account.getFirstLoginAt() == null) {
+            Instant firstLoginTime = clock.instant();
 
-        if (user.getFirstLoginAt() == null) {
-            user.setFirstLoginAt(now);
+            account.setFirstLoginAt(firstLoginTime);
+
+            if ("USER".equals(account.getRole().name())) {
+                offerActivation.activatePending(
+                        account.getId(),
+                        firstLoginTime
+                );
+            }
         }
 
-        if ("USER".equals(user.getRole().name())) {
-            offerActivation.activatePending(
-                    user.getId(),
-                    now
-            );
-        }
+        users.flush();
 
-        return AuthenticatedUserResponse.from(user);
+        return toResponse(account);
     }
 
+    /*
+     * Consultation du profil :
+     * ne déclenche aucune activation.
+     */
     @Transactional(readOnly = true)
     public AuthenticatedUserResponse getCurrentUser(String email) {
-        return AuthenticatedUserResponse.from(
-                findActiveAccount(email)
+        UserAccount account = users.findByEmailIgnoreCase(email)
+                .orElseThrow(this::authenticationRejected);
+
+        if (!"ACTIVE".equals(account.getStatus().name())) {
+            throw authenticationRejected();
+        }
+
+        return toResponse(account);
+    }
+
+    private AuthenticatedUserResponse toResponse(UserAccount account) {
+        return new AuthenticatedUserResponse(
+                account.getId(),
+                account.getFirstName(),
+                account.getLastName(),
+                account.getEmail(),
+                account.getRole()
         );
     }
 
-    private UserAccount findActiveAccount(String email) {
-        UserAccount user = userAccountRepository
-                .findByEmailIgnoreCase(email)
-                .orElseThrow(this::invalidCredentials);
-
-        if (user.getStatus() != AccountStatus.ACTIVE) {
-            throw invalidCredentials();
-        }
-
-        return user;
-    }
-
-    private BadCredentialsException invalidCredentials() {
+    private BadCredentialsException authenticationRejected() {
         return new BadCredentialsException(
-                "E-mail ou mot de passe incorrect."
+                "Authentification refusée."
         );
     }
 }

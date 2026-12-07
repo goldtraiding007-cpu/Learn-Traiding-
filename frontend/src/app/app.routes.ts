@@ -82,6 +82,15 @@ export const routes: Routes = [
           import('./features/management/module-videos/module-videos')
             .then(component => component.ModuleVideos),
       },
+      {
+        path: 'client/subscriptions',
+        data: {
+          roles: ['USER'],
+        },
+        loadComponent: () =>
+          import('./features/client/subscriptions/subscriptions')
+            .then(component => component.Subscriptions),
+      },
 
       // Garde ici tes routes content-manager et client existantes,
       // avec leurs composants et leurs data.roles.

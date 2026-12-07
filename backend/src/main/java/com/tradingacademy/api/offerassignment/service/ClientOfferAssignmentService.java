@@ -22,6 +22,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -40,19 +41,22 @@ public class ClientOfferAssignmentService {
     private final CommercialOfferFormationRepository offerFormations;
     private final UserAccountRepository users;
     private final EntityManager entityManager;
+    private final Clock clock;
 
     public ClientOfferAssignmentService(
             ClientOfferAssignmentRepository assignments,
             CommercialOfferRepository offers,
             CommercialOfferFormationRepository offerFormations,
             UserAccountRepository users,
-            EntityManager entityManager
+            EntityManager entityManager,
+            Clock clock
     ) {
         this.assignments = assignments;
         this.offers = offers;
         this.offerFormations = offerFormations;
         this.users = users;
         this.entityManager = entityManager;
+        this.clock = clock;
     }
 
     @Transactional
@@ -112,7 +116,7 @@ public class ClientOfferAssignmentService {
         validateClient(client);
 
         // Prendre l'instant après l'acquisition du verrou client.
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         boolean alreadyAssigned = assignments
                 .findByClient_IdAndSourceOffer_Id(clientId, offer.getId())
@@ -169,7 +173,7 @@ public class ClientOfferAssignmentService {
         requireAdmin(authenticatedEmail);
         requireExistingAccount(clientId);
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
 
         return assignments
                 .findByClient_IdOrderByAssignedAtDescIdDesc(clientId)
@@ -199,7 +203,7 @@ public class ClientOfferAssignmentService {
 
         return OfferAssignmentResponse.from(
                 assignment,
-                Instant.now()
+                clock.instant()
         );
     }
 
