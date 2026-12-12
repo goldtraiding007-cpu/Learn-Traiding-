@@ -2,6 +2,7 @@ package com.tradingacademy.api.formation.entity;
 
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -38,6 +39,9 @@ public class ModuleVideo {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Column(name = "duration_seconds", precision = 10, scale = 3)
+    private BigDecimal durationSeconds;
 
     protected ModuleVideo() {
     }
@@ -108,5 +112,17 @@ public class ModuleVideo {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public BigDecimal getDurationSeconds() {
+        return durationSeconds;
+    }
+
+    public void updateDuration(
+            BigDecimal durationSeconds,
+            Instant now
+    ) {
+        this.durationSeconds = durationSeconds;
+        this.updatedAt = now;
     }
 }

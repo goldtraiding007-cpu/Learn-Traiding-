@@ -1,0 +1,300 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <a
+        routerLink="/client/formations"
+        class="back-link"
+        data-testid="back-to-formations"
+      >
+        ← Mes formations
+      </a>
+
+      <h1>
+        {{ content()?.title || 'Lire une formation' }}
+      </h1>
+
+      @if (content(); as formation) {
+        <p class="formation-level">
+          Niveau : {{ formation.level }}
+        </p>
+      }
+    </div>
+
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="busy()"
+      (click)="refresh()"
+      data-testid="refresh-learning"
+    >
+      Actualiser
+    </button>
+  </header>
+
+  @if (error()) {
+    <div
+      class="message error"
+      role="alert"
+      data-testid="learning-error"
+    >
+      <p>{{ error() }}</p>
+
+      @if (accessBlocked()) {
+        <a routerLink="/client/formations">
+          Consulter mes accès
+        </a>
+      }
+    </div>
+  }
+
+  @if (loadingContent()) {
+    <div class="card" role="status">
+      Chargement de la formation…
+    </div>
+  }
+
+  @if (content(); as formation) {
+    @if (formation.description) {
+      <section class="card formation-description">
+        <p>{{ formation.description }}</p>
+      </section>
+    }
+
+    <div class="learning-layout">
+      <aside class="card modules-panel">
+        <h2>Programme</h2>
+
+        @for (
+          module of formation.modules;
+          track module.id
+        ) {
+          <details class="module-section" open>
+            <summary>
+              <span>{{ module.position }}.</span>
+              {{ module.title }}
+            </summary>
+
+            @if (module.description) {
+              <p class="module-description">
+                {{ module.description }}
+              </p>
+            }
+
+            <div class="video-list">
+              @for (
+                video of module.videos;
+                track video.id
+              ) {
+                <button
+                  type="button"
+                  class="video-navigation-button"
+                  [class.selected]="selectedVideoId() === video.id"
+                  [attr.aria-current]="
+                    selectedVideoId() === video.id ? 'true' : null
+                  "
+                  [disabled]="busy() || accessBlocked()"
+                  [attr.data-video-id]="video.id"
+                  (click)="selectVideo({
+                    moduleId: module.id,
+                    moduleTitle: module.title,
+                    video: video
+                  })"
+                >
+                  <span class="video-number">
+                    {{ video.position }}.
+                  </span>
+
+                  <span>{{ video.title }}</span>
+                </button>
+              } @empty {
+                <p class="help">
+                  Aucune vidéo dans ce module.
+                </p>
+              }
+            </div>
+          </details>
+        } @empty {
+          <p>Aucun module disponible.</p>
+        }
+      </aside>
+
+      <main class="player-column">
+        @if (loadingVideo()) {
+          <section class="card" role="status">
+            Chargement de la vidéo et de la position enregistrée…
+          </section>
+        }
+
+        @if (!loadingVideo()) {
+          @if (selectedVideo(); as video) {
+            <section class="card player-card">
+              <p class="module-label">
+                {{ selectedModuleTitle() }}
+              </p>
+
+              <h2 data-testid="learning-video-title">
+                {{ video.title }}
+              </h2>
+
+              @if (playbackUrl(); as source) {
+                <video
+                  #videoPlayer
+                  class="video-player"
+                  [src]="source"
+                  controls
+                  playsinline
+                  preload="metadata"
+                  (loadedmetadata)="onLoadedMetadata()"
+                  (play)="onPlay()"
+                  (timeupdate)="onTimeUpdate()"
+                  (pause)="onPause()"
+                  (seeked)="onSeeked()"
+                  (ended)="onEnded()"
+                  (error)="onPlaybackError()"
+                  data-testid="learning-video-player"
+                >
+                  Ton navigateur ne prend pas en charge la lecture vidéo.
+                </video>
+              } @else {
+                <p class="message error">
+                  L’URL de cette vidéo est invalide.
+                </p>
+              }
+
+              @if (playbackError()) {
+                <p
+                  class="message error"
+                  role="alert"
+                  data-testid="video-playback-error"
+                >
+                  {{ playbackError() }}
+                </p>
+              }
+
+              @if (resumeNotice()) {
+                <p
+                  class="resume-notice"
+                  role="status"
+                  data-testid="video-resume-notice"
+                >
+                  {{ resumeNotice() }}
+                </p>
+              }
+
+              <div
+                class="playback-save-status"
+                aria-live="polite"
+              >
+                @if (savingPosition()) {
+                  <span data-testid="position-saving">
+                    Sauvegarde de la position…
+                  </span>
+                } @else if (lastSavedAt(); as savedAt) {
+                  <span data-testid="position-saved">
+                    Position enregistrée à
+                    {{ savedAt | date:'HH:mm:ss' }}.
+                  </span>
+                } @else {
+                  <span>
+                    La position sera enregistrée pendant la lecture.
+                  </span>
+                }
+              </div>
+
+              @if (progressError()) {
+                <div
+                  class="message warning"
+                  role="alert"
+                  data-testid="position-error"
+                >
+                  <p>{{ progressError() }}</p>
+
+                  @if (positionConflict()) {
+                    <button
+                      type="button"
+                      class="secondary"
+                      [disabled]="busy() || savingPosition()"
+                      (click)="retryCurrentVideo()"
+                      data-testid="reload-playback-position"
+                    >
+                      Recharger la vidéo
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="secondary"
+                      [disabled]="savingPosition() || accessBlocked()"
+                      (click)="savePositionNow()"
+                      data-testid="retry-save-position"
+                    >
+                      Réessayer la sauvegarde
+                    </button>
+                  }
+                </div>
+              }
+
+              <div class="player-actions">
+                <button
+                  type="button"
+                  class="secondary"
+                  [disabled]="!hasPrevious() || busy() || accessBlocked()"
+                  (click)="previousVideo()"
+                  data-testid="previous-video"
+                >
+                  Vidéo précédente
+                </button>
+
+                <button
+                  type="button"
+                  [disabled]="!hasNext() || busy() || accessBlocked()"
+                  (click)="nextVideo()"
+                  data-testid="next-video"
+                >
+                  Vidéo suivante
+                </button>
+              </div>
+
+              @if (video.accessExpiresAt) {
+                <p class="help access-expiration">
+                  Accès jusqu’au
+                  {{ video.accessExpiresAt | date:'dd/MM/yyyy HH:mm' }}.
+                </p>
+              }
+            </section>
+
+            <section class="card associated-text-section">
+              <h2>Texte associé</h2>
+
+              @if (video.associatedText) {
+                <div
+                  class="associated-text"
+                  data-testid="video-associated-text"
+                >{{ video.associatedText }}</div>
+              } @else {
+                <p class="help">
+                  Aucun texte associé à cette vidéo.
+                </p>
+              }
+            </section>
+          } @else if (!accessBlocked() && !error()) {
+            <section class="card">
+              <p>
+                @if (navigation().length === 0) {
+                  Aucune vidéo disponible dans cette formation.
+                } @else {
+                  Sélectionne une vidéo dans le programme.
+                }
+              </p>
+            </section>
+          }
+        }
+
+        <app-formation-progress
+          [formationId]="formation.id"
+          [selectedVideoId]="selectedVideoId()"
+          [refreshToken]="progressRefreshToken()"
+        ></app-formation-progress>
+      </main>
+    </div>
+  }
+</div>

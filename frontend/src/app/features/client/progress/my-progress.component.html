@@ -1,0 +1,192 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <h1>Ma progression</h1>
+      <p>Retrouve ton avancement dans tes formations.</p>
+    </div>
+
+    <button
+      type="button"
+      [disabled]="loading()"
+      (click)="load()"
+      data-testid="refresh-my-progress"
+    >
+      Actualiser
+    </button>
+  </header>
+
+  @if (error()) {
+    <p
+      class="message error"
+      role="alert"
+      data-testid="my-progress-error"
+    >
+      {{ error() }}
+    </p>
+
+    @if (data()) {
+      <p class="help">
+        Les informations affichées correspondent au dernier chargement réussi.
+      </p>
+    }
+  }
+
+  @if (loading()) {
+    <p role="status">Chargement de ta progression…</p>
+  }
+
+  @if (data(); as result) {
+    <div class="summary-grid">
+      <div class="card summary-card">
+        <span>Formations</span>
+        <strong data-testid="progress-total-formations">
+          {{ formations().length }}
+        </strong>
+      </div>
+
+      <div class="card summary-card">
+        <span>Non commencées</span>
+        <strong>{{ notStartedCount() }}</strong>
+      </div>
+
+      <div class="card summary-card">
+        <span>En cours</span>
+        <strong>{{ inProgressCount() }}</strong>
+      </div>
+
+      <div class="card summary-card">
+        <span>Terminées</span>
+        <strong data-testid="progress-completed-formations">
+          {{ completedCount() }}
+        </strong>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="filters">
+        <div class="field">
+          <label for="progress-search">Formation</label>
+
+          <input
+            #searchInput
+            id="progress-search"
+            type="search"
+            placeholder="Rechercher une formation"
+            [value]="search()"
+            (input)="search.set(searchInput.value)"
+            data-testid="progress-search"
+          >
+        </div>
+
+        <div class="field">
+          <label for="progress-status">État</label>
+
+          <select
+            #statusSelect
+            id="progress-status"
+            [value]="status()"
+            (change)="changeStatus(statusSelect.value)"
+            data-testid="progress-status"
+          >
+            <option value="ALL">Tous</option>
+            <option value="NOT_STARTED">Non commencées</option>
+            <option value="IN_PROGRESS">En cours</option>
+            <option value="COMPLETED">Terminées</option>
+          </select>
+        </div>
+      </div>
+
+      <p class="help">
+        Mise à jour :
+        {{ result.evaluatedAt | date:'dd/MM/yyyy HH:mm:ss' }}
+      </p>
+    </section>
+
+    <div class="formations-grid">
+      @for (
+        formation of filteredFormations();
+        track formation.formationId
+      ) {
+        <article
+          class="card formation-card"
+          [attr.data-formation-id]="formation.formationId"
+        >
+          <div class="formation-heading">
+            <h2>{{ formation.formationTitle }}</h2>
+
+            <span
+              class="badge"
+              [class.completed]="formation.completed"
+              [class.in-progress]="
+                formation.started && !formation.completed
+              "
+              data-testid="formation-progress-status"
+            >
+              {{ statusLabel(formation) }}
+            </span>
+          </div>
+
+          <div class="progress-heading">
+            <span>Vidéos terminées</span>
+
+            <strong data-testid="formation-progress-percentage">
+              {{ formation.progressPercentage | number:'1.0-2' }} %
+            </strong>
+          </div>
+
+          <progress
+            max="100"
+            [value]="progressValue(formation.progressPercentage)"
+            [attr.aria-label]="
+              'Progression de ' + formation.formationTitle
+            "
+          ></progress>
+
+          <p data-testid="formation-progress-count">
+            {{ formation.completedVideos }} vidéo(s) terminée(s)
+            sur {{ formation.totalVideos }}
+          </p>
+
+          @if (formation.completedAt) {
+            <p class="completion-date">
+              Première validation :
+              {{ formation.completedAt | date:'dd/MM/yyyy HH:mm' }}
+            </p>
+          }
+
+          @if (
+            formation.completed &&
+            formation.completedVideos < formation.totalVideos
+          ) {
+            <p class="help">
+              Ta validation reste acquise.
+              Le programme contient des vidéos supplémentaires à terminer.
+            </p>
+          }
+
+          @if (formation.totalVideos === 0) {
+            <p class="help">
+              Cette formation ne contient actuellement aucune vidéo.
+            </p>
+          }
+
+          <a
+            class="button-link"
+            routerLink="/client/formations"
+            data-testid="view-formation-access"
+          >
+            Consulter mes formations et mes accès
+          </a>
+        </article>
+      } @empty {
+        <section class="card">
+          @if (formations().length === 0) {
+            <p>Aucune formation ne t’est attribuée.</p>
+          } @else {
+            <p>Aucune formation ne correspond aux filtres.</p>
+          }
+        </section>
+      }
+    </div>
+  }
+</div>

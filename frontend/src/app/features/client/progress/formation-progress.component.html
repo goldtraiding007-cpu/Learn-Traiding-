@@ -1,0 +1,150 @@
+<section class="progress-panel">
+  <header class="section-header">
+    <h2>Ma progression dans cette formation</h2>
+
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="loading()"
+      (click)="load()"
+      data-testid="refresh-formation-progress"
+    >
+      Actualiser
+    </button>
+  </header>
+
+  @if (error()) {
+    <p
+      class="message error"
+      role="alert"
+      data-testid="formation-progress-error"
+    >
+      {{ error() }}
+    </p>
+
+    @if (data()) {
+      <p class="help">
+        Les dernières informations chargées restent affichées.
+      </p>
+    }
+  }
+
+  @if (loading() && !data()) {
+    <p role="status">Chargement de la progression…</p>
+  }
+
+  @if (data(); as progress) {
+    <div class="global-progress">
+      <div class="progress-heading">
+        <span>
+          {{ progress.completedVideos }} vidéo(s) terminée(s)
+          sur {{ progress.totalVideos }}
+        </span>
+
+        <strong data-testid="reader-formation-progress">
+          {{ progress.progressPercentage | number:'1.0-2' }} %
+        </strong>
+      </div>
+
+      <progress
+        max="100"
+        [value]="progressValue(progress.progressPercentage)"
+        aria-label="Progression globale de la formation"
+      ></progress>
+
+      @if (progress.completedAt) {
+        <p
+          class="completion-notice"
+          data-testid="formation-completed-notice"
+        >
+          Formation validée le
+          {{ progress.completedAt | date:'dd/MM/yyyy HH:mm' }}.
+        </p>
+      }
+
+      @if (
+        progress.completed &&
+        progress.completedVideos < progress.totalVideos
+      ) {
+        <p class="help">
+          Ta validation reste acquise.
+          Des vidéos du programme actuel restent à terminer.
+        </p>
+      }
+
+      <p class="help">
+        Une vidéo est validée lorsque le seuil de 90 % est atteint.
+        La progression globale dépend du nombre de vidéos terminées.
+      </p>
+    </div>
+
+    @for (module of progress.modules; track module.moduleId) {
+      <details class="module-progress" open>
+        <summary>
+          {{ module.position }}. {{ module.title }}
+        </summary>
+
+        @for (video of module.videos; track video.videoId) {
+          <article
+            class="video-progress"
+            [class.current-video]="video.videoId === selectedVideoId"
+            [attr.data-progress-video-id]="video.videoId"
+          >
+            <div class="video-heading">
+              <strong>
+                {{ video.position }}. {{ video.title }}
+
+                @if (video.videoId === selectedVideoId) {
+                  <span class="current-label">
+                    Vidéo sélectionnée
+                  </span>
+                }
+              </strong>
+
+              <span
+                class="badge"
+                [class.completed]="video.status === 'COMPLETED'"
+                [class.in-progress]="video.status === 'IN_PROGRESS'"
+                data-testid="video-progress-status"
+              >
+                {{ statusLabel(video.status) }}
+              </span>
+            </div>
+
+            @if (video.progressPercentage !== null) {
+              <div class="progress-heading">
+                <span>Avancement maximal</span>
+
+                <span data-testid="video-progress-percentage">
+                  {{ video.progressPercentage | number:'1.0-2' }} %
+                </span>
+              </div>
+
+              <progress
+                max="100"
+                [value]="progressValue(video.progressPercentage)"
+                [attr.aria-label]="'Progression de ' + video.title"
+              ></progress>
+            } @else {
+              <p class="help">
+                Le pourcentage sera disponible lorsque la durée
+                de cette vidéo aura été renseignée.
+              </p>
+            }
+
+            @if (video.completedAt) {
+              <p class="completion-date">
+                Terminée le
+                {{ video.completedAt | date:'dd/MM/yyyy HH:mm' }}.
+              </p>
+            }
+          </article>
+        } @empty {
+          <p class="help">Aucune vidéo dans ce module.</p>
+        }
+      </details>
+    } @empty {
+      <p>Aucun module disponible.</p>
+    }
+  }
+</section>

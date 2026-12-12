@@ -91,6 +91,33 @@ export const routes: Routes = [
           import('./features/client/subscriptions/subscriptions')
             .then(component => component.Subscriptions),
       },
+      {
+        path: 'client/formations',
+        data: {
+          roles: ['USER'],
+        },
+        loadComponent: () =>
+          import('./features/client/formations/my-formations')
+            .then(component => component.MyFormations),
+      },
+      {
+        path: 'client/formations/:formationId/learn',
+        data: {
+          roles: ['USER'],
+        },
+        loadComponent: () =>
+          import('./features/client/learning/learning')
+            .then(component => component.Learning),
+      },
+      {
+        path: 'client/progress',
+        data: {
+          roles: ['USER']
+        },
+        loadComponent: () =>
+          import('./features/client/progress/my-progress.component')
+            .then(component => component.MyProgressComponent)
+      },
 
       // Garde ici tes routes content-manager et client existantes,
       // avec leurs composants et leurs data.roles.

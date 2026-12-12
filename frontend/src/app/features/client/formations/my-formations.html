@@ -1,0 +1,501 @@
+<div
+  class="background-content"
+  [class.is-blurred]="modalOpen()"
+  [attr.inert]="modalOpen() ? '' : null"
+>
+  <main class="page">
+    <a class="back-link" routerLink="/client">
+      ← Retour à mon espace
+    </a>
+
+    <header class="page-header">
+      <div>
+        <h1>Mes formations</h1>
+        <p>
+          Retrouvez vos formations et consultez l’état de vos accès.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        data-testid="refresh-my-formations"
+        [disabled]="busy()"
+        (click)="loadFormations()"
+      >
+        {{ loading() ? 'Actualisation…' : 'Actualiser' }}
+      </button>
+    </header>
+
+    @if (error()) {
+      <p
+        class="message error"
+        data-testid="my-formations-error"
+        role="alert"
+      >
+        {{ error() }}
+      </p>
+    }
+
+    @if (loading() && !data()) {
+      <p role="status">Chargement de vos formations…</p>
+    }
+
+    @if (data(); as response) {
+      @if (error()) {
+        <p class="message warning">
+          Les données affichées correspondent au dernier
+          chargement réussi.
+        </p>
+      }
+
+      <section class="summary-grid" aria-label="Résumé des accès">
+        <article class="summary-card">
+          <span>Total</span>
+          <strong data-testid="my-formations-total">
+            {{ counters().total }}
+          </strong>
+        </article>
+
+        <article class="summary-card accessible">
+          <span>Accessibles</span>
+          <strong data-testid="my-formations-accessible">
+            {{ counters().accessible }}
+          </strong>
+        </article>
+
+        <article class="summary-card locked">
+          <span>Verrouillées</span>
+          <strong data-testid="my-formations-locked">
+            {{ counters().locked }}
+          </strong>
+        </article>
+
+        <article class="summary-card">
+          <span>Expirées</span>
+          <strong data-testid="my-formations-expired">
+            {{ counters().expired }}
+          </strong>
+        </article>
+
+        <article class="summary-card">
+          <span>En attente</span>
+          <strong data-testid="my-formations-pending">
+            {{ counters().pending }}
+          </strong>
+        </article>
+
+        <article class="summary-card">
+          <span>Indisponibles</span>
+          <strong data-testid="my-formations-unavailable">
+            {{ counters().unavailable }}
+          </strong>
+        </article>
+      </section>
+
+      <p class="help">
+        Liste chargée le
+        {{ response.evaluatedAt | date: 'dd/MM/yyyy HH:mm:ss' }}.
+        Chaque détail d’accès indique son propre instant de calcul.
+      </p>
+
+      @if (formations().length === 0) {
+        <section class="card">
+          <p
+            class="empty-state"
+            data-testid="my-formations-empty"
+          >
+            Aucune formation ne vous a encore été attribuée.
+          </p>
+
+          <a routerLink="/client/subscriptions">
+            Consulter mes abonnements
+          </a>
+        </section>
+      } @else {
+        <section class="card">
+          <h2>Rechercher une formation</h2>
+
+          <div class="filters">
+            <div class="field">
+              <label for="my-formation-search">
+                Titre ou description
+              </label>
+
+              <input
+                id="my-formation-search"
+                type="search"
+                data-testid="my-formation-search"
+                [value]="search()"
+                (input)="onSearchChange($event)"
+              />
+            </div>
+
+            <div class="field">
+              <label for="my-formation-level">Niveau</label>
+
+              <select
+                id="my-formation-level"
+                data-testid="my-formation-level-filter"
+                [value]="levelFilter()"
+                (change)="onLevelChange($event)"
+              >
+                <option value="ALL">Tous les niveaux</option>
+                <option value="N1">N1</option>
+                <option value="N2">N2</option>
+                <option value="N3">N3</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="my-formation-status">
+                État de l’accès
+              </label>
+
+              <select
+                id="my-formation-status"
+                data-testid="my-formation-status-filter"
+                [value]="statusFilter()"
+                (change)="onStatusChange($event)"
+              >
+                <option value="ALL">Tous les états</option>
+                <option value="ACCESSIBLE">Accessible</option>
+                <option value="LOCKED">Verrouillée</option>
+                <option value="EXPIRED">Expirée</option>
+                <option value="PENDING_ACTIVATION">En attente</option>
+                <option value="UNAVAILABLE">Indisponible</option>
+              </select>
+            </div>
+
+            <label class="checkbox-label">
+              <input
+                type="checkbox"
+                data-testid="my-formation-expiration-filter"
+                [checked]="expiringSoonOnly()"
+                (change)="onExpirationChange($event)"
+              />
+
+              Droit expirant bientôt
+            </label>
+          </div>
+
+          <div class="filter-footer">
+            <p
+              class="help"
+              data-testid="my-formations-results-count"
+            >
+              {{ filteredFormations().length }}
+              formation(s) affichée(s) sur {{ formations().length }}.
+            </p>
+
+            <button
+              type="button"
+              class="secondary"
+              data-testid="reset-my-formation-filters"
+              (click)="resetFilters()"
+            >
+              Réinitialiser les filtres
+            </button>
+          </div>
+        </section>
+
+        <section
+          class="formations-grid"
+          aria-label="Liste de mes formations"
+        >
+          @for (
+            formation of filteredFormations();
+            track formation.id
+          ) {
+            <article
+              class="formation-card"
+              [attr.data-formation-id]="formation.id"
+            >
+              <header class="formation-header">
+                <span class="level-badge">
+                  {{ formation.level }}
+                </span>
+
+                <span
+                  class="badge"
+                  data-testid="my-formation-status"
+                  [attr.data-status]="formation.access.status"
+                >
+                  {{ statusLabel(formation.access.status) }}
+                </span>
+              </header>
+
+              <h2 data-testid="my-formation-title">
+                {{ formation.title }}
+              </h2>
+
+              <p class="formation-description">
+                {{ formation.description || 'Aucune description.' }}
+              </p>
+
+              <p
+                class="access-reason"
+                data-testid="my-formation-reason"
+              >
+                {{ formation.access.reason }}
+              </p>
+
+              <div class="expiration">
+                <strong>
+                  {{
+                    formation.access.rightStatus === 'EXPIRED'
+                      ? 'Dernière expiration'
+                      : 'Expiration du droit'
+                  }}
+                </strong>
+
+                <span data-testid="my-formation-expiration">
+                  @if (formation.access.expiresAt) {
+                    {{
+                      formation.access.expiresAt
+                        | date: 'dd/MM/yyyy HH:mm'
+                    }}
+                  } @else {
+                    En attente d’activation
+                  }
+                </span>
+              </div>
+
+              @if (formation.access.expiresSoon) {
+                <p
+                  class="message warning"
+                  data-testid="my-formation-expires-soon"
+                >
+                  Ce droit expire dans les
+                  {{ response.expiringSoonThresholdDays }}
+                  prochains jours.
+                </p>
+              }
+
+              @if (
+                formation.access.missingPrerequisites.length > 0
+              ) {
+                <div class="prerequisites">
+                  <strong>À terminer avant cette formation :</strong>
+
+                  <ul>
+                    @for (
+                      prerequisite of formation.access.missingPrerequisites;
+                      track prerequisite.id
+                    ) {
+                      <li data-testid="my-formation-prerequisite">
+                        {{ prerequisite.title }}
+                        — {{ prerequisite.level }}
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+
+              <footer class="formation-footer">
+                <button
+                    type="button"
+                    class="secondary"
+                    data-testid="view-my-formation-access"
+                    [disabled]="busy()"
+                    (click)="viewDetails(formation)"
+                >
+                    Détails de l’accès
+                </button>
+
+                <button
+                    type="button"
+                    data-testid="open-my-formation"
+                    [disabled]="busy() || !formation.access.accessible"
+                    (click)="openFormation(formation)"
+                >
+                    Ouvrir
+                </button>
+                </footer>
+            </article>
+          } @empty {
+            <section class="card empty-card">
+              <p
+                class="empty-state"
+                data-testid="my-formations-no-results"
+              >
+                Aucune formation ne correspond aux filtres.
+              </p>
+            </section>
+          }
+        </section>
+
+        <p class="message info">
+          Si plusieurs offres incluent la même formation,
+          elle apparaît une seule fois.
+          Un droit actif suffit pour remplir la condition commerciale.
+        </p>
+
+        <p class="help">
+          Les durées continuent de s’écouler même lorsqu’une formation
+          est verrouillée par ses prérequis.
+        </p>
+      }
+    }
+  </main>
+</div>
+
+<!-- Fenêtre de consultation -->
+<dialog
+  #detailsDialog
+  class="access-dialog"
+  aria-labelledby="access-details-title"
+  (cancel)="onDialogCancel($event)"
+>
+  <header class="modal-header">
+    <h2 id="access-details-title">Détails de mon accès</h2>
+
+    <button
+      type="button"
+      class="close-button"
+      aria-label="Fermer la fenêtre"
+      data-testid="close-my-formation-access"
+      (click)="closeDetails()"
+    >
+      ×
+    </button>
+  </header>
+
+  <div class="modal-body">
+    @if (detailsError()) {
+      <p
+        class="message error"
+        data-testid="my-formation-details-error"
+        role="alert"
+      >
+        {{ detailsError() }}
+      </p>
+
+      <p class="help">
+        Les informations ci-dessous n’ont pas pu être actualisées.
+      </p>
+    }
+
+    @if (checkingAccess()) {
+      <p role="status">Vérification de l’accès…</p>
+    }
+
+    @if (selectedFormation(); as formation) {
+      <h3 data-testid="detail-my-formation-title">
+        {{ formation.title }}
+      </h3>
+
+      <p class="description">
+        {{ formation.description || 'Aucune description.' }}
+      </p>
+
+      <dl class="details-grid">
+        <div>
+          <dt>Niveau</dt>
+          <dd>{{ formation.level }}</dd>
+        </div>
+
+        <div>
+          <dt>État de l’accès</dt>
+          <dd>
+            <span
+              class="badge"
+              data-testid="detail-my-formation-status"
+              [attr.data-status]="formation.access.status"
+            >
+              {{ statusLabel(formation.access.status) }}
+            </span>
+          </dd>
+        </div>
+
+        <div>
+          <dt>État du droit commercial</dt>
+          <dd data-testid="detail-my-formation-right-status">
+            {{ rightStatusLabel(formation.access.rightStatus) }}
+          </dd>
+        </div>
+
+        <div>
+          <dt>Date d’expiration du droit</dt>
+          <dd data-testid="detail-my-formation-expiration">
+            @if (formation.access.expiresAt) {
+              {{
+                formation.access.expiresAt
+                  | date: 'dd/MM/yyyy HH:mm'
+              }}
+            } @else {
+              En attente d’activation
+            }
+          </dd>
+        </div>
+
+        <div>
+          <dt>État calculé le</dt>
+          <dd data-testid="detail-my-formation-evaluated-at">
+            {{
+              formation.access.evaluatedAt
+                | date: 'dd/MM/yyyy HH:mm:ss'
+            }}
+          </dd>
+        </div>
+      </dl>
+
+      <p
+        class="message info"
+        data-testid="detail-my-formation-reason"
+      >
+        {{ formation.access.reason }}
+      </p>
+
+      @if (formation.access.expiresSoon) {
+        <p class="message warning">
+          Votre droit expire prochainement.
+          Le verrouillage pédagogique ne prolonge pas sa durée.
+        </p>
+      }
+
+      @if (formation.access.missingPrerequisites.length > 0) {
+        <section class="prerequisites">
+          <h3>Prérequis à terminer</h3>
+
+          <ul>
+            @for (
+              prerequisite of formation.access.missingPrerequisites;
+              track prerequisite.id
+            ) {
+              <li>
+                {{ prerequisite.title }}
+                — {{ prerequisite.level }}
+              </li>
+            }
+          </ul>
+
+          <p class="help">
+            Un prérequis n’est pas automatiquement inclus
+            dans vos droits. Consultez vos abonnements
+            pour connaître les formations accordées.
+          </p>
+        </section>
+      }
+
+      <footer class="modal-footer">
+        <button
+          type="button"
+          class="secondary"
+          data-testid="refresh-my-formation-access"
+          [disabled]="busy()"
+          (click)="refreshSelectedAccess()"
+        >
+          Actualiser l’accès
+        </button>
+
+        <button
+          type="button"
+          data-testid="close-my-formation-details"
+          (click)="closeDetails()"
+        >
+          Fermer
+        </button>
+      </footer>
+    }
+  </div>
+</dialog>

@@ -22,6 +22,10 @@ import com.tradingacademy.api.offer.exception.OfferOperationNotAllowedException;
 import com.tradingacademy.api.offer.exception.OfferValidationException;
 import com.tradingacademy.api.offerassignment.exception.OfferAssignmentNotFoundException;
 import com.tradingacademy.api.offerassignment.exception.OfferAssignmentOperationNotAllowedException;
+import com.tradingacademy.api.access.exception.ClientFormationNotFoundException;
+import com.tradingacademy.api.learning.exception.LearningContentNotFoundException;
+import com.tradingacademy.api.learning.exception.InvalidPlaybackPositionException;
+import com.tradingacademy.api.learning.exception.PlaybackPositionConflictException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -457,6 +461,69 @@ public class GlobalExceptionHandler {
                         exception.getMessage(),
                         request.getRequestURI(),
                         Map.of()
+                ));
+    }
+
+    @ExceptionHandler(ClientFormationNotFoundException.class)
+    public ResponseEntity<ApiError> handleClientFormationNotFound(
+            ClientFormationNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.NOT_FOUND.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(LearningContentNotFoundException.class)
+    public ResponseEntity<ApiError> handleLearningContentNotFound(
+            LearningContentNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.NOT_FOUND.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(PlaybackPositionConflictException.class)
+    public ResponseEntity<ApiError> handlePlaybackPositionConflict(
+            PlaybackPositionConflictException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.CONFLICT.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of()
+                ));
+    }
+
+    @ExceptionHandler(InvalidPlaybackPositionException.class)
+    public ResponseEntity<ApiError> handleInvalidPlaybackPosition(
+            InvalidPlaybackPositionException exception,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.badRequest()
+                .body(new ApiError(
+                        Instant.now(),
+                        HttpStatus.BAD_REQUEST.value(),
+                        exception.getMessage(),
+                        request.getRequestURI(),
+                        Map.of(
+                                "positionSeconds",
+                                exception.getMessage()
+                        )
                 ));
     }
 }
