@@ -19,13 +19,13 @@ import {
   MyProgressResponse
 } from '../../../core/models/progress.model';
 
-import { ClientProgressService } from '../../../core/services/client-progress.service';
+import {
+  ClientProgressService
+} from '../../../core/services/client-progress.service';
 
-type ProgressFilter =
-  | 'ALL'
-  | 'NOT_STARTED'
-  | 'IN_PROGRESS'
-  | 'COMPLETED';
+import {
+  FORMATION_COVERS
+} from '../../../core/config/course-media';
 
 @Component({
   selector: 'app-my-progress',
@@ -39,110 +39,75 @@ export class MyProgressComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly data = signal<MyProgressResponse | null>(null);
-  readonly loading = signal(false);
+  readonly loading = signal(true);
   readonly error = signal('');
 
-  readonly search = signal('');
-  readonly status = signal<ProgressFilter>('ALL');
-
-  readonly formations = computed(
-    () => this.data()?.formations ?? []
+  readonly formations = computed(() =>
+    [...(this.data()?.formations ?? [])].sort(
+      (a, b) =>
+        a.formationTitle.localeCompare(b.formationTitle, 'fr')
+    )
   );
 
-  readonly completedCount = computed(
-    () => this.formations().filter(item => item.completed).length
-  );
-
-  readonly inProgressCount = computed(
-    () => this.formations().filter(
-      item => item.started && !item.completed
-    ).length
+  readonly totalCount = computed(
+    () => this.formations().length
   );
 
   readonly notStartedCount = computed(
     () => this.formations().filter(
-      item => !item.started && !item.completed
+      formation => !formation.started && !formation.completed
     ).length
   );
 
-  readonly filteredFormations = computed(() => {
-    const query = this.search().trim().toLocaleLowerCase();
-    const status = this.status();
+  readonly inProgressCount = computed(
+    () => this.formations().filter(
+      formation => formation.started && !formation.completed
+    ).length
+  );
 
-    return this.formations().filter(item => {
-      const matchesSearch =
-        !query ||
-        item.formationTitle.toLocaleLowerCase().includes(query);
-
-      const matchesStatus =
-        status === 'ALL' ||
-        (status === 'COMPLETED' && item.completed) ||
-        (
-          status === 'IN_PROGRESS' &&
-          item.started &&
-          !item.completed
-        ) ||
-        (
-          status === 'NOT_STARTED' &&
-          !item.started &&
-          !item.completed
-        );
-
-      return matchesSearch && matchesStatus;
-    });
-  });
+  readonly completedCount = computed(
+    () => this.formations().filter(
+      formation => formation.completed
+    ).length
+  );
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    if (this.loading()) {
-      return;
-    }
-
-    this.loading.set(true);
-    this.error.set('');
-
     this.service.getMyProgress()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false))
       )
       .subscribe({
-        next: response => this.data.set(response),
+        next: response => {
+          this.data.set(response);
+        },
         error: (error: HttpErrorResponse) => {
           this.error.set(
             error.status === 401
               ? 'Ta session a expiré. Reconnecte-toi.'
-              : 'Impossible de charger ta progression. Réessaie.'
+              : 'Impossible de charger ta progression.'
           );
         }
       });
   }
 
-  changeStatus(value: string): void {
-    const allowed: ProgressFilter[] = [
-      'ALL',
-      'NOT_STARTED',
-      'IN_PROGRESS',
-      'COMPLETED'
-    ];
-
-    if (allowed.includes(value as ProgressFilter)) {
-      this.status.set(value as ProgressFilter);
-    }
+  coverFor(formationId: string): string | null {
+    return FORMATION_COVERS[formationId] ?? null;
   }
 
-  statusLabel(item: FormationProgressResponse): string {
-    if (item.completed) {
+  statusLabel(formation: FormationProgressResponse): string {
+    if (formation.completed) {
       return 'Terminée';
     }
 
-    return item.started ? 'En cours' : 'Non commencée';
+    return formation.started ? 'En cours' : 'Non commencée';
   }
 
   progressValue(value: number): number {
+    if (!Number.isFinite(value)) {
+      return 0;
+    }
+
     return Math.max(0, Math.min(100, value));
   }
 }

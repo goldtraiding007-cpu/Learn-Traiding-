@@ -1,10 +1,12 @@
 import {
   Component,
   Input,
+  Output,
   OnChanges,
   OnDestroy,
   inject,
-  signal
+  signal,
+  EventEmitter
 } from '@angular/core';
 
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -39,6 +41,10 @@ export class FormationProgressComponent
 
   @Input()
   selectedVideoId: string | null = null;
+
+  @Output()
+  readonly progressLoaded =
+  new EventEmitter<FormationProgressResponse>();
 
   readonly data = signal<FormationProgressResponse | null>(null);
   readonly loading = signal(false);
@@ -94,7 +100,10 @@ export class FormationProgressComponent
         finalize(() => this.loading.set(false))
       )
       .subscribe({
-        next: response => this.data.set(response),
+        next: response => {
+          this.data.set(response);
+          this.progressLoaded.emit(response);
+        },
         error: (error: HttpErrorResponse) => {
           this.error.set(
             error.status === 401

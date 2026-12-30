@@ -1,192 +1,303 @@
-<div class="page">
+<main class="progress-page">
   <header class="page-header">
     <div>
-      <h1>Ma progression</h1>
-      <p>Retrouve ton avancement dans tes formations.</p>
+      <span class="eyebrow">TON APPRENTISSAGE</span>
+
+      <h1>Ma progression<span>.</span></h1>
+
+      <p class="page-description">
+        Chaque leçon te rapproche de ton prochain niveau.
+      </p>
     </div>
 
-    <button
-      type="button"
-      [disabled]="loading()"
-      (click)="load()"
-      data-testid="refresh-my-progress"
-    >
-      Actualiser
-    </button>
+    
   </header>
 
   @if (error()) {
     <p
-      class="message error"
+      class="error-message"
       role="alert"
       data-testid="my-progress-error"
     >
       {{ error() }}
     </p>
-
-    @if (data()) {
-      <p class="help">
-        Les informations affichées correspondent au dernier chargement réussi.
-      </p>
-    }
   }
 
   @if (loading()) {
-    <p role="status">Chargement de ta progression…</p>
+    <p class="loading-message" role="status">
+      Chargement de ta progression…
+    </p>
   }
 
   @if (data(); as result) {
-    <div class="summary-grid">
-      <div class="card summary-card">
-        <span>Formations</span>
-        <strong data-testid="progress-total-formations">
-          {{ formations().length }}
+    <!-- KPI -->
+    <section class="kpi-grid" aria-label="Résumé de ma progression">
+      <article class="kpi-card">
+        <div class="kpi-heading">
+          <h2>Formations</h2>
+
+          <span class="kpi-icon neutral" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="4" width="7" height="7" rx="2"></rect>
+              <rect x="14" y="4" width="7" height="7" rx="2"></rect>
+              <rect x="3" y="15" width="7" height="6" rx="2"></rect>
+              <rect x="14" y="15" width="7" height="6" rx="2"></rect>
+            </svg>
+          </span>
+        </div>
+
+        <strong
+          class="kpi-value"
+          data-testid="progress-total-formations"
+        >
+          {{ totalCount() }}
         </strong>
-      </div>
 
-      <div class="card summary-card">
-        <span>Non commencées</span>
-        <strong>{{ notStartedCount() }}</strong>
-      </div>
+        <span class="kpi-caption">Dans ton parcours</span>
+      </article>
 
-      <div class="card summary-card">
-        <span>En cours</span>
-        <strong>{{ inProgressCount() }}</strong>
-      </div>
+      <article class="kpi-card">
+        <div class="kpi-heading">
+          <h2>Non commencées</h2>
 
-      <div class="card summary-card">
-        <span>Terminées</span>
-        <strong data-testid="progress-completed-formations">
+          <span class="kpi-icon muted" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="8"></circle>
+              <path d="m10 8 6 4-6 4Z"></path>
+            </svg>
+          </span>
+        </div>
+
+        <strong
+          class="kpi-value"
+          data-testid="progress-not-started-formations"
+        >
+          {{ notStartedCount() }}
+        </strong>
+
+        <span class="kpi-caption">À découvrir</span>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-heading">
+          <h2>En cours</h2>
+
+          <span class="kpi-icon amber" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="8"></circle>
+              <path d="M12 7v5l3 2"></path>
+            </svg>
+          </span>
+        </div>
+
+        <strong
+          class="kpi-value"
+          data-testid="progress-in-progress-formations"
+        >
+          {{ inProgressCount() }}
+        </strong>
+
+        <span class="kpi-caption">Continue sur ta lancée</span>
+      </article>
+
+      <article class="kpi-card completed-kpi">
+        <div class="kpi-heading">
+          <h2>Terminées</h2>
+
+          <span class="kpi-icon green" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="8"></circle>
+              <path d="m8 12 3 3 5-6"></path>
+            </svg>
+          </span>
+        </div>
+
+        <strong
+          class="kpi-value"
+          data-testid="progress-completed-formations"
+        >
           {{ completedCount() }}
         </strong>
-      </div>
-    </div>
 
-    <section class="card">
-      <div class="filters">
-        <div class="field">
-          <label for="progress-search">Formation</label>
-
-          <input
-            #searchInput
-            id="progress-search"
-            type="search"
-            placeholder="Rechercher une formation"
-            [value]="search()"
-            (input)="search.set(searchInput.value)"
-            data-testid="progress-search"
-          >
-        </div>
-
-        <div class="field">
-          <label for="progress-status">État</label>
-
-          <select
-            #statusSelect
-            id="progress-status"
-            [value]="status()"
-            (change)="changeStatus(statusSelect.value)"
-            data-testid="progress-status"
-          >
-            <option value="ALL">Tous</option>
-            <option value="NOT_STARTED">Non commencées</option>
-            <option value="IN_PROGRESS">En cours</option>
-            <option value="COMPLETED">Terminées</option>
-          </select>
-        </div>
-      </div>
-
-      <p class="help">
-        Mise à jour :
-        {{ result.evaluatedAt | date:'dd/MM/yyyy HH:mm:ss' }}
-      </p>
+        <span class="kpi-caption">Validations acquises</span>
+      </article>
     </section>
 
-    <div class="formations-grid">
-      @for (
-        formation of filteredFormations();
-        track formation.formationId
-      ) {
-        <article
-          class="card formation-card"
-          [attr.data-formation-id]="formation.formationId"
-        >
-          <div class="formation-heading">
-            <h2>{{ formation.formationTitle }}</h2>
+    <!-- Formations -->
+    <section class="formations-section">
+      <header class="section-heading">
+        <div>
+          <span class="eyebrow">FORMATION PAR FORMATION</span>
+          <h2>Ton avancement</h2>
+        </div>
 
-            <span
-              class="badge"
-              [class.completed]="formation.completed"
-              [class.in-progress]="
-                formation.started && !formation.completed
-              "
-              data-testid="formation-progress-status"
-            >
-              {{ statusLabel(formation) }}
-            </span>
-          </div>
+        <span class="formation-count">
+          {{ totalCount() }} formation(s)
+        </span>
+      </header>
 
-          <div class="progress-heading">
-            <span>Vidéos terminées</span>
-
-            <strong data-testid="formation-progress-percentage">
-              {{ formation.progressPercentage | number:'1.0-2' }} %
-            </strong>
-          </div>
-
-          <progress
-            max="100"
-            [value]="progressValue(formation.progressPercentage)"
-            [attr.aria-label]="
-              'Progression de ' + formation.formationTitle
-            "
-          ></progress>
-
-          <p data-testid="formation-progress-count">
-            {{ formation.completedVideos }} vidéo(s) terminée(s)
-            sur {{ formation.totalVideos }}
-          </p>
-
-          @if (formation.completedAt) {
-            <p class="completion-date">
-              Première validation :
-              {{ formation.completedAt | date:'dd/MM/yyyy HH:mm' }}
-            </p>
-          }
-
-          @if (
-            formation.completed &&
-            formation.completedVideos < formation.totalVideos
-          ) {
-            <p class="help">
-              Ta validation reste acquise.
-              Le programme contient des vidéos supplémentaires à terminer.
-            </p>
-          }
-
-          @if (formation.totalVideos === 0) {
-            <p class="help">
-              Cette formation ne contient actuellement aucune vidéo.
-            </p>
-          }
-
-          <a
-            class="button-link"
-            routerLink="/client/formations"
-            data-testid="view-formation-access"
+      <div class="formations-grid">
+        @for (
+          formation of formations();
+          track formation.formationId;
+          let index = $index
+        ) {
+          <article
+            class="formation-card"
+            [class.completed-card]="formation.completed"
+            [attr.data-formation-id]="formation.formationId"
           >
-            Consulter mes formations et mes accès
-          </a>
-        </article>
-      } @empty {
-        <section class="card">
-          @if (formations().length === 0) {
-            <p>Aucune formation ne t’est attribuée.</p>
-          } @else {
-            <p>Aucune formation ne correspond aux filtres.</p>
-          }
-        </section>
-      }
-    </div>
+            <div
+              class="formation-cover"
+              [class.cover-violet]="index % 3 === 1"
+              [class.cover-amber]="index % 3 === 2"
+            >
+              @if (coverFor(formation.formationId); as cover) {
+                <img
+                  [src]="cover"
+                  [alt]="'Illustration de ' + formation.formationTitle"
+                  loading="lazy"
+                >
+              } @else {
+                <div class="cover-grid" aria-hidden="true"></div>
+
+                <svg
+                  class="cover-chart"
+                  viewBox="0 0 300 100"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    class="chart-fill"
+                    d="M0 90 25 78 45 82 70 55 90 65
+                       115 36 140 48 165 20 190 35
+                       215 12 240 24 270 7 300 15
+                       V100 H0Z"
+                  ></path>
+
+                  <path
+                    class="chart-line"
+                    d="M0 90 25 78 45 82 70 55 90 65
+                       115 36 140 48 165 20 190 35
+                       215 12 240 24 270 7 300 15"
+                  ></path>
+                </svg>
+
+                <span class="cover-label">
+                  TRADING ACADEMY
+                </span>
+              }
+
+              <span
+                class="status-badge"
+                [class.status-completed]="formation.completed"
+                [class.status-started]="
+                  formation.started && !formation.completed
+                "
+                data-testid="formation-progress-status"
+              >
+                <span class="status-dot"></span>
+                {{ statusLabel(formation) }}
+              </span>
+            </div>
+
+            <div class="formation-body">
+              <div class="formation-heading">
+                <h3 data-testid="formation-progress-title">
+                  {{ formation.formationTitle }}
+                </h3>
+
+                @if (formation.completed) {
+                  <span
+                    class="completion-icon"
+                    aria-label="Formation validée"
+                  >
+                    ✓
+                  </span>
+                }
+              </div>
+
+              <div class="progress-heading">
+                <span>Progression</span>
+
+                <strong data-testid="formation-progress-percentage">
+                  {{
+                    progressValue(formation.progressPercentage)
+                      | number:'1.0-2'
+                  }}<span>%</span>
+                </strong>
+              </div>
+
+              <progress
+                max="100"
+                [value]="progressValue(formation.progressPercentage)"
+                [attr.aria-label]="
+                  'Progression de ' + formation.formationTitle
+                "
+              ></progress>
+
+              <div class="progress-footer">
+                <span data-testid="formation-progress-count">
+                  <strong>{{ formation.completedVideos }}</strong>
+                  / {{ formation.totalVideos }}
+                  vidéo(s) terminée(s)
+                </span>
+
+                @if (formation.completed) {
+                  <span class="validated-label">
+                    Validée
+                  </span>
+                }
+              </div>
+
+              @if (formation.completedAt) {
+                <p class="completion-date">
+                  Première validation :
+                  {{ formation.completedAt | date:'dd/MM/yyyy' }}
+                </p>
+              }
+
+              @if (
+                formation.completed &&
+                formation.completedVideos < formation.totalVideos
+              ) {
+                <p class="card-note">
+                  Ta validation reste acquise.
+                  De nouvelles vidéos restent à terminer.
+                </p>
+              }
+
+              @if (formation.totalVideos === 0) {
+                <p class="card-note">
+                  Aucune vidéo disponible pour le moment.
+                </p>
+              }
+            </div>
+          </article>
+        } @empty {
+          <div class="empty-state">
+            <span class="empty-symbol" aria-hidden="true">↗</span>
+
+            <h3>Ton parcours commence ici</h3>
+
+            <p>
+              Tes formations apparaîtront ici dès qu’elles
+              te seront attribuées.
+            </p>
+
+            <a routerLink="/client/subscriptions">
+              Consulter mes abonnements
+            </a>
+          </div>
+        }
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span class="footer-dot" aria-hidden="true"></span>
+
+      Données chargées le
+      {{ result.evaluatedAt | date:'dd/MM/yyyy à HH:mm' }}
+    </footer>
   }
-</div>
+</main>

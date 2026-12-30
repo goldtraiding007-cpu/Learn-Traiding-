@@ -8,3 +8,123 @@ body {
 body {
   background: #f3f6fb;
 }
+
+/* Thème des panneaux intégrés au lecteur uniquement. */
+
+app-learning {
+  app-formation-progress,
+  app-next-formations {
+    .progress-panel,
+    .next-formations-panel {
+      margin-top: 0;
+      border-color: #303d27;
+      background: #171e13;
+      color: #dce8d2;
+    }
+
+    h2,
+    h3,
+    .video-heading strong {
+      color: #edf4e6;
+    }
+
+    .help,
+    .empty-message,
+    .progress-heading,
+    .access-reason {
+      color: #98af87;
+    }
+
+    .module-progress,
+    .panel-footer {
+      border-color: #303d27;
+    }
+
+    .video-progress,
+    .next-formation-card {
+      border-color: #33422a;
+      background: #1b2416;
+    }
+
+    .current-video {
+      border-color: #7caa62;
+      background: #26351e;
+    }
+
+    .current-label,
+    .panel-footer a {
+      color: #b2dc98;
+    }
+
+    .prerequisites {
+      background: #24311c;
+      color: #c2d9af;
+    }
+
+    .badge {
+      background: #35422c;
+      color: #d1dfc6;
+    }
+
+    .badge.completed,
+    .badge.accessible {
+      background: #2e4b25;
+      color: #c2f0a6;
+    }
+
+    .badge.in-progress,
+    .badge.locked {
+      background: #484428;
+      color: #e9dda4;
+    }
+
+    .badge.expired {
+      background: #4c2e26;
+      color: #efb4a1;
+    }
+
+    button,
+    .button-link {
+      background: #a7e5af;
+      color: #17391d;
+    }
+
+    button.secondary {
+      background: #303f26;
+      color: #c7dfb7;
+    }
+
+    .completion-notice,
+    .message.success {
+      background: #284222;
+      color: #c0eaaa;
+    }
+
+    .completion-date,
+    .validation-message {
+      color: #b5dba1;
+    }
+
+    .message.error {
+      background: #35241e;
+      color: #edb1a1;
+    }
+
+    progress {
+      background: #303e26;
+      accent-color: #a4dc87;
+    }
+
+    progress::-webkit-progress-bar {
+      background: #303e26;
+    }
+
+    progress::-webkit-progress-value {
+      background: #a4dc87;
+    }
+
+    progress::-moz-progress-bar {
+      background: #a4dc87;
+    }
+  }
+}

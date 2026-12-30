@@ -1,28 +1,36 @@
 import {
   Component,
-  computed,
   DestroyRef,
-  inject,
   OnInit,
-  signal,
+  computed,
+  inject,
+  signal
 } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+
+import {
+  CurrencyPipe,
+  DatePipe
+} from '@angular/common';
+
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import {
-  MySubscriptionsResponse,
+  MySubscriptionsResponse
 } from '../../../core/models/my-subscriptions.model';
+
 import {
-  OfferAssignmentStatus,
-} from '../../../core/models/offer-assignment.model';
-import {
-  MySubscriptionsService,
+  MySubscriptionsService
 } from '../../../core/services/my-subscriptions.service';
 
-type SubscriptionFilter = 'ALL' | OfferAssignmentStatus;
+type SubscriptionFilter =
+  | 'ALL'
+  | 'ACTIVE'
+  | 'PENDING_ACTIVATION'
+  | 'EXPIRED';
 
 @Component({
   selector: 'app-subscriptions',
@@ -30,163 +38,108 @@ type SubscriptionFilter = 'ALL' | OfferAssignmentStatus;
   imports: [
     CurrencyPipe,
     DatePipe,
-    RouterLink,
+    RouterLink
   ],
   templateUrl: './subscriptions.html',
-  styleUrl: './subscriptions.scss',
+  styleUrl: './subscriptions.scss'
 })
 export class Subscriptions implements OnInit {
   private readonly service = inject(MySubscriptionsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly data = signal<MySubscriptionsResponse | null>(null);
-
-  readonly loading = signal(false);
+  readonly loading = signal(true);
   readonly error = signal('');
 
-  readonly search = signal('');
-  readonly statusFilter = signal<SubscriptionFilter>('ALL');
-  readonly expiringSoonOnly = signal(false);
+  readonly filter = signal<SubscriptionFilter>('ALL');
 
-  readonly summary = computed(
-    () => this.data()?.summary ?? null,
-  );
+  readonly filters: {
+    value: SubscriptionFilter;
+    label: string;
+  }[] = [
+    { value: 'ALL', label: 'Tous' },
+    { value: 'ACTIVE', label: 'Actifs' },
+    { value: 'PENDING_ACTIVATION', label: 'En attente' },
+    { value: 'EXPIRED', label: 'Expirés' }
+  ];
 
   readonly subscriptions = computed(
-    () => this.data()?.subscriptions ?? [],
+    () => this.data()?.subscriptions ?? []
   );
 
-  readonly filteredSubscriptions = computed(() => {
-    const query = this.normalize(this.search().trim());
-    const status = this.statusFilter();
-
-    return this.subscriptions().filter((subscription) => {
-      const matchesStatus =
-        status === 'ALL' ||
-        subscription.status === status;
-
-      const matchesSearch =
-        !query ||
-        this.normalize(subscription.offerName).includes(query) ||
-        subscription.formations.some((formation) =>
-          this.normalize(formation.title).includes(query),
-        );
-
-      const matchesExpiration =
-        !this.expiringSoonOnly() ||
-        subscription.formations.some(
-          (formation) => formation.expiresSoon,
-        );
-
-      return matchesStatus && matchesSearch && matchesExpiration;
-    });
-  });
+  readonly filteredSubscriptions = computed(() =>
+    this.subscriptions().filter(subscription =>
+      this.filter() === 'ALL' ||
+      subscription.status === this.filter()
+    )
+  );
 
   ngOnInit(): void {
-    this.loadSubscriptions();
-  }
-
-  loadSubscriptions(): void {
-    if (this.loading()) {
-      return;
-    }
-
-    this.loading.set(true);
-    this.error.set('');
-
-    this.service
-      .getMySubscriptions()
+    this.service.getMySubscriptions()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loading.set(false)),
+        finalize(() => this.loading.set(false))
       )
       .subscribe({
-        next: (response) => {
+        next: response => {
           this.data.set(response);
         },
         error: (error: HttpErrorResponse) => {
-          this.error.set(this.errorMessage(error));
-        },
+          this.error.set(
+            error.status === 401
+              ? 'Ta session a expiré. Reconnecte-toi.'
+              : 'Impossible de charger tes abonnements.'
+          );
+        }
       });
   }
 
-  onSearchChange(event: Event): void {
-    this.search.set(
-      (event.target as HTMLInputElement).value,
-    );
-  }
-
-  onStatusChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-
-    if (
-      value === 'ALL' ||
-      value === 'PENDING_ACTIVATION' ||
-      value === 'ACTIVE' ||
-      value === 'EXPIRED'
-    ) {
-      this.statusFilter.set(value);
-    }
-  }
-
-  onExpirationChange(event: Event): void {
-    this.expiringSoonOnly.set(
-      (event.target as HTMLInputElement).checked,
-    );
-  }
-
-  resetFilters(): void {
-    this.search.set('');
-    this.statusFilter.set('ALL');
-    this.expiringSoonOnly.set(false);
-  }
-
-  offerStatusLabel(status: OfferAssignmentStatus): string {
+  statusLabel(status: string): string {
     switch (status) {
-      case 'PENDING_ACTIVATION':
-        return 'En attente';
-
-      case 'ACTIVE':
-        return 'Active';
-
-      case 'EXPIRED':
-        return 'Expirée';
-    }
-  }
-
-  accessStatusLabel(status: OfferAssignmentStatus): string {
-    switch (status) {
-      case 'PENDING_ACTIVATION':
-        return 'En attente';
-
       case 'ACTIVE':
         return 'Actif';
 
+      case 'PENDING_ACTIVATION':
+        return 'En attente d’activation';
+
       case 'EXPIRED':
         return 'Expiré';
-    }
-  }
-
-  private normalize(value: string): string {
-    return value
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
-  }
-
-  private errorMessage(error: HttpErrorResponse): string {
-    switch (error.status) {
-      case 0:
-        return 'Impossible de contacter le serveur.';
-
-      case 401:
-        return 'Votre session a expiré. Reconnectez-vous.';
-
-      case 403:
-        return 'Cet espace est réservé aux comptes clients actifs.';
 
       default:
-        return 'Impossible de charger vos abonnements. Réessayez.';
+        return status;
     }
+  }
+
+  /*
+   * Accepte les noms utilisés selon la version du DTO :
+   * offerName/name et offerDescription/description.
+   */
+  offerTitle(value: unknown): string {
+    const offer = value as {
+      offerName?: string;
+      name?: string;
+    };
+
+    return offer.offerName || offer.name || 'Offre';
+  }
+
+  offerDescription(value: unknown): string {
+    const offer = value as {
+      offerDescription?: string | null;
+      description?: string | null;
+    };
+
+    return offer.offerDescription || offer.description || '';
+  }
+
+  formationTitle(value: unknown): string {
+    const formation = value as {
+      formationTitle?: string;
+      title?: string;
+    };
+
+    return formation.formationTitle ||
+      formation.title ||
+      'Formation';
   }
 }

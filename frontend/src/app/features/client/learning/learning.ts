@@ -8,12 +8,9 @@ import {
   inject,
   signal
 } from '@angular/core';
-
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { FormationProgressComponent } from '../progress/formation-progress.component';
-import { NextFormations } from './next-formations/next-formations';
 import {
   EMPTY,
   Subject,
@@ -34,10 +31,19 @@ import {
   LearningVideoResponse
 } from '../../../core/models/learning.model';
 
+import {
+  FormationProgressResponse
+} from '../../../core/models/progress.model';
+
+import {
+  FORMATION_COVERS,
+  VIDEO_THUMBNAILS
+} from '../../../core/config/course-media';
 import { ClientLearningService } from '../../../core/services/client-learning.service';
 import { VideoPlaybackService } from '../../../core/services/video-playback.service';
-
-
+import {
+  ClientProgressService
+} from '../../../core/services/client-progress.service';
 
 interface PlaybackSession {
   formationId: string;
@@ -64,9 +70,8 @@ interface SaveJob {
   standalone: true,
   imports: [
     DatePipe,
-    RouterLink,
-    FormationProgressComponent,
-    NextFormations
+    DecimalPipe,
+    RouterLink
   ],
   templateUrl: './learning.html',
   styleUrl: './learning.scss'
@@ -96,6 +101,10 @@ export class Learning implements OnInit, OnDestroy {
 
   private destroyed = false;
   private formationId = '';
+
+  private readonly clientProgressService = inject(ClientProgressService);
+
+  private formationProgressRequest?: Subscription;
 
   readonly progressRefreshToken = signal(0);
   readonly content = signal<FormationContentResponse | null>(null);
@@ -185,6 +194,55 @@ export class Learning implements OnInit, OnDestroy {
     }
   });
 
+  readonly formationProgress =
+  signal<FormationProgressResponse | null>(null);
+
+readonly formationProgressPercentage = computed(
+  () => this.formationProgress()?.progressPercentage ?? null
+);
+
+readonly completedVideoIds = computed(() => {
+  const progress = this.formationProgress();
+
+  if (!progress) {
+    return new Set<string>();
+  }
+
+  return new Set(
+    progress.modules.flatMap(module =>
+      module.videos
+        .filter(video => video.status === 'COMPLETED')
+        .map(video => video.videoId)
+    )
+  );
+});
+
+onFormationProgressLoaded(
+  progress: FormationProgressResponse
+): void {
+  if (progress.formationId === this.content()?.id) {
+    this.formationProgress.set(progress);
+  }
+}
+
+videoThumbnail(videoId: string): string | null {
+  return VIDEO_THUMBNAILS[videoId] ?? null;
+}
+
+videoPoster(): string {
+  const video = this.selectedVideo();
+
+  if (!video) {
+    return '';
+  }
+
+  return (
+    VIDEO_THUMBNAILS[video.id] ??
+    FORMATION_COVERS[video.formationId] ??
+    ''
+  );
+}
+
   ngOnInit(): void {
     this.initializeSaveQueue();
 
@@ -210,6 +268,8 @@ export class Learning implements OnInit, OnDestroy {
     this.routeSubscription?.unsubscribe();
     this.contentSubscription?.unsubscribe();
     this.videoSubscription?.unsubscribe();
+
+    this.formationProgressRequest?.unsubscribe();
 
     // Les sauvegardes déjà placées dans la file peuvent se terminer.
     this.saveJobs.complete();
@@ -391,6 +451,8 @@ export class Learning implements OnInit, OnDestroy {
   private loadContent(): void {
     this.contentSubscription?.unsubscribe();
     this.videoSubscription?.unsubscribe();
+    this.formationProgressRequest?.unsubscribe();
+    this.formationProgress.set(null);
 
     this.closeCurrentSession();
     this.clearExpirationTimer();
@@ -407,6 +469,7 @@ export class Learning implements OnInit, OnDestroy {
     this.lastSavedAt.set(null);
     this.positionConflict.set(false);
     this.accessBlocked.set(false);
+    this.formationProgress.set(null);
 
     this.loadingVideo.set(false);
 
@@ -425,6 +488,7 @@ export class Learning implements OnInit, OnDestroy {
       .subscribe({
         next: response => {
           this.content.set(response);
+          this.loadFormationProgress(response.id);
           this.scheduleExpiration(response.accessExpiresAt);
 
           const firstVideo = this.navigation()[0];
@@ -546,6 +610,7 @@ export class Learning implements OnInit, OnDestroy {
                   // après la sélection d'une autre vidéo de la même formation.
                   if (session.formationId === this.content()?.id) {
                     this.progressRefreshToken.update(value => value + 1);
+                    this.loadFormationProgress(session.formationId);
                   }
 
                   if (this.isCurrentSession(session)) {
@@ -786,5 +851,21 @@ export class Learning implements OnInit, OnDestroy {
       clearTimeout(this.expirationTimer);
       this.expirationTimer = null;
     }
+  }
+
+  private loadFormationProgress(formationId: string): void {
+    this.formationProgressRequest?.unsubscribe();
+
+    this.formationProgressRequest = this.clientProgressService
+      .getFormationProgress(formationId)
+      .subscribe({
+        next: progress => {
+          this.onFormationProgressLoaded(progress);
+        },
+        error: () => {
+          // Conserve la dernière progression chargée.
+          // Le lecteur vidéo continue de fonctionner.
+        }
+      });
   }
 }

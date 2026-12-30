@@ -1,0 +1,99 @@
+<header class="client-header">
+  <div class="navbar-inner">
+    <a
+      class="academy-brand"
+      routerLink="/client/formations"
+      aria-label="Trading Academy — Mes formations"
+    >
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32">
+          <path d="M7 7 3 13l4 5h18l4-5-4-6"></path>
+          <path d="M12 18v9M20 18v9"></path>
+          <path class="brand-accent" d="M16 18v12"></path>
+        </svg>
+      </span>
+
+      <span class="brand-name">
+        Trading<span>Academy</span>
+      </span>
+    </a>
+
+    <nav
+      class="client-navigation"
+      aria-label="Navigation de mon espace"
+    >
+      <a
+        routerLink="/client/progress"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-my-progress"
+      >
+        Ma progression
+      </a>
+
+      <a
+        routerLink="/client/formations"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-my-formations"
+      >
+        Mes formations
+      </a>
+
+      <a
+        routerLink="/client/subscriptions"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-my-subscriptions"
+      >
+        Mes abonnements
+      </a>
+    </nav>
+
+    <div class="account-actions">
+      <div class="client-profile" [title]="fullName()">
+        <span
+          class="client-name"
+          id="connected-user"
+          data-testid="connected-user"
+        >
+          {{ fullName() }}
+        </span>
+
+        <span class="client-avatar" aria-hidden="true">
+          {{ initials() }}
+        </span>
+      </div>
+
+      <button
+        id="logout-button"
+        type="button"
+        class="logout-button"
+        [disabled]="loggingOut()"
+        [attr.aria-busy]="loggingOut()"
+        (click)="logout()"
+        data-testid="logout-button"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"></path>
+          <path d="M14 8l4 4-4 4"></path>
+          <path d="M8 12h10"></path>
+        </svg>
+
+        <span>
+          {{ loggingOut() ? 'Déconnexion…' : 'Déconnexion' }}
+        </span>
+      </button>
+    </div>
+  </div>
+
+  @if (logoutError()) {
+    <p
+      class="logout-error"
+      role="alert"
+      data-testid="logout-error"
+    >
+      {{ logoutError() }}
+    </p>
+  }
+</header>

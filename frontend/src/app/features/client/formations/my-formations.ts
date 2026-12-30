@@ -1,293 +1,191 @@
 import {
   Component,
-  computed,
   DestroyRef,
-  ElementRef,
-  inject,
-  OnDestroy,
   OnInit,
-  signal,
-  ViewChild,
+  computed,
+  inject,
+  signal
 } from '@angular/core';
+
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import {
-  FormationAccessStatus,
-  MyFormationResponse,
-  MyFormationsResponse,
+  MyFormationResponse
 } from '../../../core/models/my-formation.model';
-import {
-  FormationLevel,
-} from '../../../core/models/formation-requirements.model';
-import {
-  OfferAssignmentStatus,
-} from '../../../core/models/offer-assignment.model';
-import { MyFormationService } from '../../../core/services/my-formation.service';
 
-type AccessFilter = 'ALL' | FormationAccessStatus;
-type LevelFilter = 'ALL' | FormationLevel;
+import {
+  MyFormationService
+} from '../../../core/services/my-formation.service';
+
+import {
+  FORMATION_COVERS
+} from '../../../core/config/course-media';
+
+type LevelFilter = 'ALL' | 'N1' | 'N2' | 'N3';
+
+type AccessFilter =
+  | 'ALL'
+  | 'ACCESSIBLE'
+  | 'LOCKED'
+  | 'EXPIRED'
+  | 'PENDING_ACTIVATION'
+  | 'UNAVAILABLE';
+
+type SortOrder = 'TITLE_ASC' | 'TITLE_DESC' | 'LEVEL';
 
 @Component({
   selector: 'app-my-formations',
   standalone: true,
   imports: [DatePipe, RouterLink],
   templateUrl: './my-formations.html',
-  styleUrl: './my-formations.scss',
+  styleUrl: './my-formations.scss'
 })
-export class MyFormations implements OnInit, OnDestroy {
+export class MyFormations implements OnInit {
   private readonly service = inject(MyFormationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  @ViewChild('detailsDialog', { static: true })
-  private detailsDialog!: ElementRef<HTMLDialogElement>;
-
-  private readonly router = inject(Router);
-
-  readonly data = signal<MyFormationsResponse | null>(null);
-
+  readonly formations = signal<MyFormationResponse[]>([]);
   readonly loading = signal(false);
-  readonly checkingAccess = signal(false);
-
-  readonly busy = computed(
-    () => this.loading() || this.checkingAccess(),
-  );
-
   readonly error = signal('');
-  readonly detailsError = signal('');
 
   readonly search = signal('');
-  readonly statusFilter = signal<AccessFilter>('ALL');
-  readonly levelFilter = signal<LevelFilter>('ALL');
-  readonly expiringSoonOnly = signal(false);
+  readonly level = signal<LevelFilter>('ALL');
+  readonly accessFilter = signal<AccessFilter>('ALL');
+  readonly sortOrder = signal<SortOrder>('TITLE_ASC');
 
-  readonly selectedFormation =
-    signal<MyFormationResponse | null>(null);
+  readonly levels: {
+    value: LevelFilter;
+    label: string;
+  }[] = [
+    { value: 'ALL', label: 'Toutes' },
+    { value: 'N1', label: 'Débutant' },
+    { value: 'N2', label: 'Intermédiaire' },
+    { value: 'N3', label: 'Avancé' }
+  ];
 
-  readonly modalOpen = computed(
-    () => this.selectedFormation() !== null,
+  readonly accessibleCount = computed(() =>
+    this.formations().filter(item => item.access.accessible).length
   );
-
-  readonly formations = computed(
-    () => this.data()?.formations ?? [],
-  );
-
-  readonly counters = computed(() => {
-    const formations = this.formations();
-
-    return {
-      total: formations.length,
-      accessible: formations.filter(
-        (formation) => formation.access.status === 'ACCESSIBLE',
-      ).length,
-      locked: formations.filter(
-        (formation) => formation.access.status === 'LOCKED',
-      ).length,
-      expired: formations.filter(
-        (formation) => formation.access.status === 'EXPIRED',
-      ).length,
-      pending: formations.filter(
-        (formation) =>
-          formation.access.status === 'PENDING_ACTIVATION',
-      ).length,
-      unavailable: formations.filter(
-        (formation) => formation.access.status === 'UNAVAILABLE',
-      ).length,
-    };
-  });
 
   readonly filteredFormations = computed(() => {
-    const query = this.normalize(this.search().trim());
+    const query = this.search().trim().toLocaleLowerCase();
 
-    return this.formations().filter((formation) => {
+    const result = this.formations().filter(formation => {
       const matchesSearch =
         !query ||
-        this.normalize(formation.title).includes(query) ||
-        this.normalize(formation.description).includes(query);
-
-      const matchesStatus =
-        this.statusFilter() === 'ALL' ||
-        formation.access.status === this.statusFilter();
+        formation.title.toLocaleLowerCase().includes(query) ||
+        (formation.description ?? '')
+          .toLocaleLowerCase()
+          .includes(query);
 
       const matchesLevel =
-        this.levelFilter() === 'ALL' ||
-        formation.level === this.levelFilter();
+        this.level() === 'ALL' ||
+        formation.level === this.level();
 
-      const matchesExpiration =
-        !this.expiringSoonOnly() ||
-        formation.access.expiresSoon;
+      const matchesAccess =
+        this.accessFilter() === 'ALL' ||
+        formation.access.status === this.accessFilter();
 
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesLevel &&
-        matchesExpiration
-      );
+      return matchesSearch && matchesLevel && matchesAccess;
+    });
+
+    return result.sort((a, b) => {
+      if (this.sortOrder() === 'TITLE_DESC') {
+        return b.title.localeCompare(a.title, 'fr');
+      }
+
+      if (this.sortOrder() === 'LEVEL') {
+        return (
+          this.levelRank(a.level) - this.levelRank(b.level) ||
+          a.title.localeCompare(b.title, 'fr')
+        );
+      }
+
+      return a.title.localeCompare(b.title, 'fr');
     });
   });
 
   ngOnInit(): void {
-    this.loadFormations();
+    this.load();
   }
 
-  ngOnDestroy(): void {
-    if (this.detailsDialog.nativeElement.open) {
-      this.detailsDialog.nativeElement.close();
-    }
-  }
-
-  loadFormations(): void {
-    if (this.busy()) {
+  load(): void {
+    if (this.loading()) {
       return;
     }
 
     this.loading.set(true);
     this.error.set('');
 
-    this.service
-      .getMyFormations()
+    this.service.getMyFormations()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loading.set(false)),
+        finalize(() => this.loading.set(false))
       )
       .subscribe({
-        next: (response) => {
-          this.data.set(response);
+        next: response => {
+          this.formations.set(response.formations);
         },
         error: (error: HttpErrorResponse) => {
-          this.error.set(this.errorMessage(error));
-        },
+          this.error.set(
+            error.status === 401
+              ? 'Ta session a expiré. Reconnecte-toi.'
+              : 'Impossible de charger tes formations. Réessaie.'
+          );
+        }
       });
   }
 
-  viewDetails(formation: MyFormationResponse): void {
-    if (this.busy()) {
-      return;
+  setAccessFilter(value: string): void {
+    const allowed: AccessFilter[] = [
+      'ALL',
+      'ACCESSIBLE',
+      'LOCKED',
+      'EXPIRED',
+      'PENDING_ACTIVATION',
+      'UNAVAILABLE'
+    ];
+
+    if (allowed.includes(value as AccessFilter)) {
+      this.accessFilter.set(value as AccessFilter);
     }
-
-    this.detailsError.set('');
-    this.selectedFormation.set(formation);
-
-    if (!this.detailsDialog.nativeElement.open) {
-      this.detailsDialog.nativeElement.showModal();
-    }
-
-    this.refreshSelectedAccess();
   }
 
-  refreshSelectedAccess(): void {
-    const formation = this.selectedFormation();
-
-    if (!formation || this.busy()) {
-      return;
-    }
-
-    this.detailsError.set('');
-    this.checkingAccess.set(true);
-
-    this.service
-      .getAccess(formation.id)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.checkingAccess.set(false)),
-      )
-      .subscribe({
-        next: (access) => {
-          this.data.update((current) => {
-            if (!current) {
-              return current;
-            }
-
-            return {
-              ...current,
-              formations: current.formations.map((item) =>
-                item.id === formation.id
-                  ? { ...item, access }
-                  : item,
-              ),
-            };
-          });
-
-          // Ne pas rouvrir une fenêtre fermée pendant la requête.
-          if (this.selectedFormation()?.id === formation.id) {
-            this.selectedFormation.update((current) =>
-              current ? { ...current, access } : current,
-            );
-          }
-        },
-        error: (error: HttpErrorResponse) => {
-          if (this.selectedFormation()?.id === formation.id) {
-            this.detailsError.set(this.errorMessage(error));
-          }
-        },
-      });
-  }
-
-  closeDetails(): void {
-    if (this.detailsDialog.nativeElement.open) {
-      this.detailsDialog.nativeElement.close();
-    }
-
-    this.selectedFormation.set(null);
-    this.detailsError.set('');
-  }
-
-  onDialogCancel(event: Event): void {
-    event.preventDefault();
-    this.closeDetails();
-  }
-
-  onSearchChange(event: Event): void {
-    this.search.set(
-      (event.target as HTMLInputElement).value,
-    );
-  }
-
-  onStatusChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-
+  setSortOrder(value: string): void {
     if (
-      value === 'ALL' ||
-      value === 'ACCESSIBLE' ||
-      value === 'LOCKED' ||
-      value === 'EXPIRED' ||
-      value === 'PENDING_ACTIVATION' ||
-      value === 'UNAVAILABLE'
+      value === 'TITLE_ASC' ||
+      value === 'TITLE_DESC' ||
+      value === 'LEVEL'
     ) {
-      this.statusFilter.set(value);
+      this.sortOrder.set(value);
     }
   }
 
-  onLevelChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  coverFor(formationId: string): string | null {
+    return FORMATION_COVERS[formationId] ?? null;
+  }
 
-    if (
-      value === 'ALL' ||
-      value === 'N1' ||
-      value === 'N2' ||
-      value === 'N3'
-    ) {
-      this.levelFilter.set(value);
+  levelLabel(level: string): string {
+    switch (level) {
+      case 'N1':
+        return 'Débutant';
+
+      case 'N2':
+        return 'Intermédiaire';
+
+      case 'N3':
+        return 'Avancé';
+
+      default:
+        return level;
     }
   }
 
-  onExpirationChange(event: Event): void {
-    this.expiringSoonOnly.set(
-      (event.target as HTMLInputElement).checked,
-    );
-  }
-
-  resetFilters(): void {
-    this.search.set('');
-    this.statusFilter.set('ALL');
-    this.levelFilter.set('ALL');
-    this.expiringSoonOnly.set(false);
-  }
-
-  statusLabel(status: FormationAccessStatus): string {
+  accessLabel(status: string): string {
     switch (status) {
       case 'ACCESSIBLE':
         return 'Accessible';
@@ -296,64 +194,29 @@ export class MyFormations implements OnInit, OnDestroy {
         return 'Verrouillée';
 
       case 'EXPIRED':
-        return 'Expirée';
+        return 'Accès expiré';
 
       case 'PENDING_ACTIVATION':
         return 'En attente';
 
-      case 'UNAVAILABLE':
+      default:
         return 'Indisponible';
     }
   }
 
-  openFormation(formation: MyFormationResponse): void {
-    if (this.busy() || !formation.access.accessible) {
-      return;
-    }
+  private levelRank(level: string): number {
+    switch (level) {
+      case 'N1':
+        return 1;
 
-    void this.router.navigate([
-      '/client/formations',
-      formation.id,
-      'learn',
-    ]);
-  }
+      case 'N2':
+        return 2;
 
-  rightStatusLabel(status: OfferAssignmentStatus): string {
-    switch (status) {
-      case 'ACTIVE':
-        return 'Actif';
-
-      case 'EXPIRED':
-        return 'Expiré';
-
-      case 'PENDING_ACTIVATION':
-        return 'En attente';
-    }
-  }
-
-  private normalize(value: string): string {
-    return value
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
-  }
-
-  private errorMessage(error: HttpErrorResponse): string {
-    switch (error.status) {
-      case 0:
-        return 'Impossible de contacter le serveur.';
-
-      case 401:
-        return 'Votre session a expiré. Reconnectez-vous.';
-
-      case 403:
-        return 'Cet espace est réservé aux clients actifs.';
-
-      case 404:
-        return 'Cette formation n’est plus disponible dans vos droits. Actualisez la liste.';
+      case 'N3':
+        return 3;
 
       default:
-        return 'Impossible de charger les informations. Réessayez.';
+        return 4;
     }
   }
 }

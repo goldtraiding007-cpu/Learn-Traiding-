@@ -1,4 +1,11 @@
-<header>
+<div
+  class="private-layout"
+  [class.client-layout]="isClientLayout()"
+>
+  @if (isClientLayout()) {
+    <app-client-navbar></app-client-navbar>
+  } @else {
+    <header>
   <strong>Trading Academy</strong>
 
   @if (auth.user(); as user) {
@@ -19,6 +26,7 @@
     </div>
   }
 </header>
+  
 
 @if (auth.user(); as user) {
   <nav class="private-nav" aria-label="Navigation principale">
@@ -60,43 +68,18 @@
       </a>
     }
 
-    @if (auth.user()?.role === 'USER') {
-      <a
-        routerLink="/client"
-        routerLinkActive="active"
-        [routerLinkActiveOptions]="{ exact: true }"
-      >
-        Mon espace
-      </a>
-
-      <a
-        id="nav-my-subscriptions"
-        routerLink="/client/subscriptions"
-        routerLinkActive="active"
-      >
-        Mes abonnements
-      </a>
-      <a
-        id="nav-my-formations"
-        routerLink="/client/formations"
-        routerLinkActive="active"
-      >
-        Mes formations
-      </a>
-      <a
-        routerLink="/client/progress"
-        routerLinkActive="active"
-        id="nav-my-progress"
-        data-testid="nav-my-progress"
-      >
-        Ma progression
-      </a>
-    }
+    
   </nav>
 }
-
+}
 @if (logoutError()) {
   <p class="error" role="alert">{{ logoutError() }}</p>
 }
 
-<router-outlet />
+ <main
+    class="private-content"
+    [class.client-content]="isClientLayout()"
+  >
+    <router-outlet></router-outlet>
+  </main>
+</div>

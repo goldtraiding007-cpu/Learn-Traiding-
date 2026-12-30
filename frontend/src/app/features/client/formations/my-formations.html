@@ -1,501 +1,299 @@
-<div
-  class="background-content"
-  [class.is-blurred]="modalOpen()"
-  [attr.inert]="modalOpen() ? '' : null"
->
-  <main class="page">
-    <a class="back-link" routerLink="/client">
-      ← Retour à mon espace
-    </a>
+<div class="courses-page">
+  <header class="courses-header">
+    <div>
+      <span class="eyebrow">TRADING ACADEMY</span>
 
-    <header class="page-header">
-      <div>
-        <h1>Mes formations</h1>
-        <p>
-          Retrouvez vos formations et consultez l’état de vos accès.
-        </p>
-      </div>
+      <h1>Mes formations<span>.</span></h1>
+
+      <p class="page-description">
+        Développe tes compétences, un niveau à la fois.
+      </p>
+    </div>
+
+  
+  </header>
+
+  <section class="catalog-toolbar" aria-label="Filtres des formations">
+    <div class="level-tabs" role="group" aria-label="Niveau">
+      @for (item of levels; track item.value) {
+        <button
+          type="button"
+          class="level-tab"
+          [class.active]="level() === item.value"
+          [attr.aria-pressed]="level() === item.value"
+          (click)="level.set(item.value)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </div>
+
+    <div class="catalog-controls">
+      <label class="search-box">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5"></circle>
+          <path d="m16 16 4 4"></path>
+        </svg>
+
+        <input
+          #searchInput
+          type="search"
+          placeholder="Rechercher"
+          aria-label="Rechercher une formation"
+          [value]="search()"
+          (input)="search.set(searchInput.value)"
+          data-testid="formation-search"
+        >
+      </label>
+
+      <select
+        #accessSelect
+        aria-label="Filtrer par état d’accès"
+        [value]="accessFilter()"
+        (change)="setAccessFilter(accessSelect.value)"
+      >
+        <option value="ALL">Tous les accès</option>
+        <option value="ACCESSIBLE">Accessibles</option>
+        <option value="LOCKED">Verrouillées</option>
+        <option value="EXPIRED">Expirés</option>
+        <option value="PENDING_ACTIVATION">En attente</option>
+        <option value="UNAVAILABLE">Indisponibles</option>
+      </select>
+
+      <select
+        #sortSelect
+        aria-label="Trier les formations"
+        [value]="sortOrder()"
+        (change)="setSortOrder(sortSelect.value)"
+      >
+        <option value="TITLE_ASC">Titre : A–Z</option>
+        <option value="TITLE_DESC">Titre : Z–A</option>
+        <option value="LEVEL">Par niveau</option>
+      </select>
 
       <button
         type="button"
-        data-testid="refresh-my-formations"
-        [disabled]="busy()"
-        (click)="loadFormations()"
+        class="icon-button"
+        aria-label="Actualiser les formations"
+        title="Actualiser"
+        [disabled]="loading()"
+        (click)="load()"
       >
-        {{ loading() ? 'Actualisation…' : 'Actualiser' }}
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 7v5h-5"></path>
+          <path d="M4 17v-5h5"></path>
+          <path d="M6.1 7a7 7 0 0 1 11.6-1L20 9"></path>
+          <path d="M4 15l2.3 3A7 7 0 0 0 17.9 17"></path>
+        </svg>
       </button>
-    </header>
+    </div>
+  </section>
 
-    @if (error()) {
-      <p
-        class="message error"
-        data-testid="my-formations-error"
-        role="alert"
+  <div class="catalog-summary">
+    <span>
+      {{ filteredFormations().length }} formation(s)
+    </span>
+
+    <span>
+      {{ accessibleCount() }} accessible(s)
+    </span>
+  </div>
+
+  @if (error()) {
+    <div class="catalog-message error" role="alert">
+      {{ error() }}
+
+      <button type="button" (click)="load()">
+        Réessayer
+      </button>
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="loading-message" role="status">
+      Chargement de tes formations…
+    </p>
+  }
+
+  <div class="courses-grid" [attr.aria-busy]="loading()">
+    @for (
+      formation of filteredFormations();
+      track formation.id;
+      let index = $index
+    ) {
+      <article
+        class="course-card"
+        [class.locked-card]="!formation.access.accessible"
+        [attr.data-formation-id]="formation.id"
       >
-        {{ error() }}
-      </p>
-    }
+        <div
+          class="course-cover"
+          [class.cover-violet]="index % 4 === 1"
+          [class.cover-cyan]="index % 4 === 2"
+          [class.cover-amber]="index % 4 === 3"
+        >
+          @if (coverFor(formation.id); as cover) {
+            <img
+              [src]="cover"
+              [alt]="'Illustration de ' + formation.title"
+              loading="lazy"
+            >
+          } @else {
+            <div class="cover-art" aria-hidden="true">
+              <div class="art-grid"></div>
+              <span class="art-orb"></span>
 
-    @if (loading() && !data()) {
-      <p role="status">Chargement de vos formations…</p>
-    }
+              <svg
+                class="art-chart"
+                viewBox="0 0 400 180"
+                preserveAspectRatio="none"
+              >
+                <path
+                  class="chart-area"
+                  d="M0 155 L25 145 L45 150 L68 120 L90 130
+                     L115 94 L135 110 L158 74 L180 85 L204 43
+                     L225 65 L246 28 L270 53 L292 21 L315 40
+                     L340 14 L365 25 L400 4 L400 180 L0 180 Z"
+                ></path>
 
-    @if (data(); as response) {
-      @if (error()) {
-        <p class="message warning">
-          Les données affichées correspondent au dernier
-          chargement réussi.
-        </p>
-      }
+                <path
+                  class="chart-line"
+                  d="M0 155 L25 145 L45 150 L68 120 L90 130
+                     L115 94 L135 110 L158 74 L180 85 L204 43
+                     L225 65 L246 28 L270 53 L292 21 L315 40
+                     L340 14 L365 25 L400 4"
+                ></path>
+              </svg>
 
-      <section class="summary-grid" aria-label="Résumé des accès">
-        <article class="summary-card">
-          <span>Total</span>
-          <strong data-testid="my-formations-total">
-            {{ counters().total }}
-          </strong>
-        </article>
+              <span class="art-caption">MARKET INSIGHTS</span>
+            </div>
+          }
 
-        <article class="summary-card accessible">
-          <span>Accessibles</span>
-          <strong data-testid="my-formations-accessible">
-            {{ counters().accessible }}
-          </strong>
-        </article>
-
-        <article class="summary-card locked">
-          <span>Verrouillées</span>
-          <strong data-testid="my-formations-locked">
-            {{ counters().locked }}
-          </strong>
-        </article>
-
-        <article class="summary-card">
-          <span>Expirées</span>
-          <strong data-testid="my-formations-expired">
-            {{ counters().expired }}
-          </strong>
-        </article>
-
-        <article class="summary-card">
-          <span>En attente</span>
-          <strong data-testid="my-formations-pending">
-            {{ counters().pending }}
-          </strong>
-        </article>
-
-        <article class="summary-card">
-          <span>Indisponibles</span>
-          <strong data-testid="my-formations-unavailable">
-            {{ counters().unavailable }}
-          </strong>
-        </article>
-      </section>
-
-      <p class="help">
-        Liste chargée le
-        {{ response.evaluatedAt | date: 'dd/MM/yyyy HH:mm:ss' }}.
-        Chaque détail d’accès indique son propre instant de calcul.
-      </p>
-
-      @if (formations().length === 0) {
-        <section class="card">
-          <p
-            class="empty-state"
-            data-testid="my-formations-empty"
+          <span
+            class="access-badge"
+            [class.is-accessible]="formation.access.accessible"
+            data-testid="formation-access-status"
           >
-            Aucune formation ne vous a encore été attribuée.
+            <span class="badge-dot"></span>
+            {{ accessLabel(formation.access.status) }}
+          </span>
+
+          @if (formation.access.accessible) {
+            <a
+              class="cover-open"
+              [routerLink]="[
+                '/client/formations',
+                formation.id,
+                'learn'
+              ]"
+              [attr.aria-label]="'Ouvrir ' + formation.title"
+            >
+              <span class="cover-play" aria-hidden="true">▶</span>
+            </a>
+          }
+        </div>
+
+        <div class="course-body">
+          <div class="course-meta">
+            <span class="level-pill">
+              {{ levelLabel(formation.level) }}
+            </span>
+
+            <span class="level-code">
+              {{ formation.level }}
+            </span>
+          </div>
+
+          <h2 data-testid="formation-title">
+            {{ formation.title }}
+          </h2>
+
+          <p class="course-description">
+            {{
+              formation.description ||
+              'Découvre les contenus et les ressources de cette formation.'
+            }}
           </p>
 
-          <a routerLink="/client/subscriptions">
-            Consulter mes abonnements
-          </a>
-        </section>
-      } @else {
-        <section class="card">
-          <h2>Rechercher une formation</h2>
-
-          <div class="filters">
-            <div class="field">
-              <label for="my-formation-search">
-                Titre ou description
-              </label>
-
-              <input
-                id="my-formation-search"
-                type="search"
-                data-testid="my-formation-search"
-                [value]="search()"
-                (input)="onSearchChange($event)"
-              />
-            </div>
-
-            <div class="field">
-              <label for="my-formation-level">Niveau</label>
-
-              <select
-                id="my-formation-level"
-                data-testid="my-formation-level-filter"
-                [value]="levelFilter()"
-                (change)="onLevelChange($event)"
+          <div class="course-footer">
+            @if (formation.access.accessible) {
+              <a
+                class="course-action"
+                [routerLink]="[
+                  '/client/formations',
+                  formation.id,
+                  'learn'
+                ]"
+                data-testid="open-formation"
               >
-                <option value="ALL">Tous les niveaux</option>
-                <option value="N1">N1</option>
-                <option value="N2">N2</option>
-                <option value="N3">N3</option>
-              </select>
-            </div>
+                Commencer
+                <span aria-hidden="true">↗</span>
+              </a>
+            } @else {
+              <span class="unavailable-label">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="5" y="10" width="14" height="11" rx="3"></rect>
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                </svg>
 
-            <div class="field">
-              <label for="my-formation-status">
-                État de l’accès
-              </label>
+                Accès indisponible
+              </span>
+            }
 
-              <select
-                id="my-formation-status"
-                data-testid="my-formation-status-filter"
-                [value]="statusFilter()"
-                (change)="onStatusChange($event)"
+            <details class="access-details">
+              <summary
+                [attr.aria-label]="'Détails des accès à ' + formation.title"
+                title="Détails de l’accès"
               >
-                <option value="ALL">Tous les états</option>
-                <option value="ACCESSIBLE">Accessible</option>
-                <option value="LOCKED">Verrouillée</option>
-                <option value="EXPIRED">Expirée</option>
-                <option value="PENDING_ACTIVATION">En attente</option>
-                <option value="UNAVAILABLE">Indisponible</option>
-              </select>
-            </div>
+                i
+              </summary>
 
-            <label class="checkbox-label">
-              <input
-                type="checkbox"
-                data-testid="my-formation-expiration-filter"
-                [checked]="expiringSoonOnly()"
-                (change)="onExpirationChange($event)"
-              />
+              <div class="access-popover">
+                <strong>État de ton accès</strong>
 
-              Droit expirant bientôt
-            </label>
-          </div>
+                <p>{{ formation.access.reason }}</p>
 
-          <div class="filter-footer">
-            <p
-              class="help"
-              data-testid="my-formations-results-count"
-            >
-              {{ filteredFormations().length }}
-              formation(s) affichée(s) sur {{ formations().length }}.
-            </p>
-
-            <button
-              type="button"
-              class="secondary"
-              data-testid="reset-my-formation-filters"
-              (click)="resetFilters()"
-            >
-              Réinitialiser les filtres
-            </button>
-          </div>
-        </section>
-
-        <section
-          class="formations-grid"
-          aria-label="Liste de mes formations"
-        >
-          @for (
-            formation of filteredFormations();
-            track formation.id
-          ) {
-            <article
-              class="formation-card"
-              [attr.data-formation-id]="formation.id"
-            >
-              <header class="formation-header">
-                <span class="level-badge">
-                  {{ formation.level }}
-                </span>
-
-                <span
-                  class="badge"
-                  data-testid="my-formation-status"
-                  [attr.data-status]="formation.access.status"
-                >
-                  {{ statusLabel(formation.access.status) }}
-                </span>
-              </header>
-
-              <h2 data-testid="my-formation-title">
-                {{ formation.title }}
-              </h2>
-
-              <p class="formation-description">
-                {{ formation.description || 'Aucune description.' }}
-              </p>
-
-              <p
-                class="access-reason"
-                data-testid="my-formation-reason"
-              >
-                {{ formation.access.reason }}
-              </p>
-
-              <div class="expiration">
-                <strong>
-                  {{
-                    formation.access.rightStatus === 'EXPIRED'
-                      ? 'Dernière expiration'
-                      : 'Expiration du droit'
-                  }}
-                </strong>
-
-                <span data-testid="my-formation-expiration">
-                  @if (formation.access.expiresAt) {
-                    {{
-                      formation.access.expiresAt
-                        | date: 'dd/MM/yyyy HH:mm'
-                    }}
-                  } @else {
-                    En attente d’activation
-                  }
-                </span>
-              </div>
-
-              @if (formation.access.expiresSoon) {
-                <p
-                  class="message warning"
-                  data-testid="my-formation-expires-soon"
-                >
-                  Ce droit expire dans les
-                  {{ response.expiringSoonThresholdDays }}
-                  prochains jours.
-                </p>
-              }
-
-              @if (
-                formation.access.missingPrerequisites.length > 0
-              ) {
-                <div class="prerequisites">
-                  <strong>À terminer avant cette formation :</strong>
+                @if (
+                  formation.access.missingPrerequisites.length > 0
+                ) {
+                  <p>Prérequis à terminer :</p>
 
                   <ul>
                     @for (
                       prerequisite of formation.access.missingPrerequisites;
                       track prerequisite.id
                     ) {
-                      <li data-testid="my-formation-prerequisite">
-                        {{ prerequisite.title }}
-                        — {{ prerequisite.level }}
-                      </li>
+                      <li>{{ prerequisite.title }}</li>
                     }
                   </ul>
-                </div>
-              }
+                }
 
-              <footer class="formation-footer">
-                <button
-                    type="button"
-                    class="secondary"
-                    data-testid="view-my-formation-access"
-                    [disabled]="busy()"
-                    (click)="viewDetails(formation)"
-                >
-                    Détails de l’accès
-                </button>
+                @if (formation.access.expiresAt) {
+                  <p>
+                    Échéance :
+                    {{
+                      formation.access.expiresAt
+                        | date:'dd/MM/yyyy HH:mm'
+                    }}
+                  </p>
+                }
+              </div>
+            </details>
+          </div>
+        </div>
+      </article>
+    } @empty {
+      @if (!loading() && !error()) {
+        <div class="empty-state">
+          <span class="empty-icon" aria-hidden="true">⌕</span>
+          <h2>Aucune formation trouvée</h2>
+          <p>Vérifie tes filtres ou consulte tes abonnements.</p>
 
-                <button
-                    type="button"
-                    data-testid="open-my-formation"
-                    [disabled]="busy() || !formation.access.accessible"
-                    (click)="openFormation(formation)"
-                >
-                    Ouvrir
-                </button>
-                </footer>
-            </article>
-          } @empty {
-            <section class="card empty-card">
-              <p
-                class="empty-state"
-                data-testid="my-formations-no-results"
-              >
-                Aucune formation ne correspond aux filtres.
-              </p>
-            </section>
-          }
-        </section>
-
-        <p class="message info">
-          Si plusieurs offres incluent la même formation,
-          elle apparaît une seule fois.
-          Un droit actif suffit pour remplir la condition commerciale.
-        </p>
-
-        <p class="help">
-          Les durées continuent de s’écouler même lorsqu’une formation
-          est verrouillée par ses prérequis.
-        </p>
+          <a routerLink="/client/subscriptions">
+            Mes abonnements
+          </a>
+        </div>
       }
-    }
-  </main>
-</div>
-
-<!-- Fenêtre de consultation -->
-<dialog
-  #detailsDialog
-  class="access-dialog"
-  aria-labelledby="access-details-title"
-  (cancel)="onDialogCancel($event)"
->
-  <header class="modal-header">
-    <h2 id="access-details-title">Détails de mon accès</h2>
-
-    <button
-      type="button"
-      class="close-button"
-      aria-label="Fermer la fenêtre"
-      data-testid="close-my-formation-access"
-      (click)="closeDetails()"
-    >
-      ×
-    </button>
-  </header>
-
-  <div class="modal-body">
-    @if (detailsError()) {
-      <p
-        class="message error"
-        data-testid="my-formation-details-error"
-        role="alert"
-      >
-        {{ detailsError() }}
-      </p>
-
-      <p class="help">
-        Les informations ci-dessous n’ont pas pu être actualisées.
-      </p>
-    }
-
-    @if (checkingAccess()) {
-      <p role="status">Vérification de l’accès…</p>
-    }
-
-    @if (selectedFormation(); as formation) {
-      <h3 data-testid="detail-my-formation-title">
-        {{ formation.title }}
-      </h3>
-
-      <p class="description">
-        {{ formation.description || 'Aucune description.' }}
-      </p>
-
-      <dl class="details-grid">
-        <div>
-          <dt>Niveau</dt>
-          <dd>{{ formation.level }}</dd>
-        </div>
-
-        <div>
-          <dt>État de l’accès</dt>
-          <dd>
-            <span
-              class="badge"
-              data-testid="detail-my-formation-status"
-              [attr.data-status]="formation.access.status"
-            >
-              {{ statusLabel(formation.access.status) }}
-            </span>
-          </dd>
-        </div>
-
-        <div>
-          <dt>État du droit commercial</dt>
-          <dd data-testid="detail-my-formation-right-status">
-            {{ rightStatusLabel(formation.access.rightStatus) }}
-          </dd>
-        </div>
-
-        <div>
-          <dt>Date d’expiration du droit</dt>
-          <dd data-testid="detail-my-formation-expiration">
-            @if (formation.access.expiresAt) {
-              {{
-                formation.access.expiresAt
-                  | date: 'dd/MM/yyyy HH:mm'
-              }}
-            } @else {
-              En attente d’activation
-            }
-          </dd>
-        </div>
-
-        <div>
-          <dt>État calculé le</dt>
-          <dd data-testid="detail-my-formation-evaluated-at">
-            {{
-              formation.access.evaluatedAt
-                | date: 'dd/MM/yyyy HH:mm:ss'
-            }}
-          </dd>
-        </div>
-      </dl>
-
-      <p
-        class="message info"
-        data-testid="detail-my-formation-reason"
-      >
-        {{ formation.access.reason }}
-      </p>
-
-      @if (formation.access.expiresSoon) {
-        <p class="message warning">
-          Votre droit expire prochainement.
-          Le verrouillage pédagogique ne prolonge pas sa durée.
-        </p>
-      }
-
-      @if (formation.access.missingPrerequisites.length > 0) {
-        <section class="prerequisites">
-          <h3>Prérequis à terminer</h3>
-
-          <ul>
-            @for (
-              prerequisite of formation.access.missingPrerequisites;
-              track prerequisite.id
-            ) {
-              <li>
-                {{ prerequisite.title }}
-                — {{ prerequisite.level }}
-              </li>
-            }
-          </ul>
-
-          <p class="help">
-            Un prérequis n’est pas automatiquement inclus
-            dans vos droits. Consultez vos abonnements
-            pour connaître les formations accordées.
-          </p>
-        </section>
-      }
-
-      <footer class="modal-footer">
-        <button
-          type="button"
-          class="secondary"
-          data-testid="refresh-my-formation-access"
-          [disabled]="busy()"
-          (click)="refreshSelectedAccess()"
-        >
-          Actualiser l’accès
-        </button>
-
-        <button
-          type="button"
-          data-testid="close-my-formation-details"
-          (click)="closeDetails()"
-        >
-          Fermer
-        </button>
-      </footer>
     }
   </div>
-</dialog>
+</div>

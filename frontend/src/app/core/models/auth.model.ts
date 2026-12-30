@@ -27,6 +27,6 @@ export function homeForRole(role: Role): string {
       return '/content-manager';
 
     case 'USER':
-      return '/client/subscriptions';
+      return '/client/formations';
   }
 }
