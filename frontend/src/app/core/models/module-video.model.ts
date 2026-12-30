@@ -12,7 +12,8 @@ export interface VideoResponse {
 export interface VideoRequest {
   title: string;
   videoUrl: string;
-  associatedText: string;
+  associatedText: string | null;
+  durationSeconds: number;
 }
 
 export interface ReorderVideosRequest {

@@ -361,3 +361,22 @@ fieldset {
     grid-template-columns: 1fr;
   }
 }
+
+.video-duration-info {
+  margin-top: 8px;
+
+  p {
+    margin: 6px 0;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  button {
+    margin-top: 8px;
+  }
+}
+
+.duration-success {
+  color: #166534;
+  font-weight: 600;
+}

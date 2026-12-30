@@ -123,6 +123,11 @@ public class ModuleVideoService {
                 now
         );
 
+        video.updateDuration(
+                request.durationSeconds(),
+                now
+        );
+
         videos.saveAndFlush(video);
 
         return VideoResponse.from(video);
@@ -146,11 +151,18 @@ public class ModuleVideoService {
 
         ModuleVideo video = findVideo(moduleId, videoId);
 
+        Instant now = Instant.now();
+
         video.updateInformation(
                 request.title().trim(),
                 request.videoUrl().trim(),
                 normalizeText(request.associatedText()),
                 Instant.now()
+        );
+
+        video.updateDuration(
+                request.durationSeconds(),
+                now
         );
 
         videos.flush();

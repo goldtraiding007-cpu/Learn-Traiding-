@@ -13,7 +13,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormationProgressComponent } from '../progress/formation-progress.component';
-
+import { NextFormations } from './next-formations/next-formations';
 import {
   EMPTY,
   Subject,
@@ -36,6 +36,8 @@ import {
 
 import { ClientLearningService } from '../../../core/services/client-learning.service';
 import { VideoPlaybackService } from '../../../core/services/video-playback.service';
+
+
 
 interface PlaybackSession {
   formationId: string;
@@ -63,7 +65,8 @@ interface SaveJob {
   imports: [
     DatePipe,
     RouterLink,
-    FormationProgressComponent
+    FormationProgressComponent,
+    NextFormations
   ],
   templateUrl: './learning.html',
   styleUrl: './learning.scss'

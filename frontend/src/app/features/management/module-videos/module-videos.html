@@ -121,7 +121,7 @@
                   </td>
 
                   <td data-testid="video-has-text">
-                    {{ video.associatedText.trim() ? 'Oui' : 'Non' }}
+                    {{ (video.associatedText || '').trim() ? 'Oui' : 'Non' }}
                   </td>
 
                   <td>
@@ -285,6 +285,51 @@
               Utilisez une URL directe vers un fichier vidéo.
               Une page YouTube ne peut pas être lue dans ce lecteur.
             </p>
+            <div
+              class="video-duration-info"
+              aria-live="polite"
+            >
+              @if (detectingDuration()) {
+                <p class="hint" role="status">
+                  Détection automatique de la durée…
+                </p>
+              }
+
+              @if (detectedDuration(); as duration) {
+                <p
+                  class="duration-success"
+                  data-testid="detected-video-duration"
+                >
+                  Durée détectée : {{ formatDuration(duration) }}
+                </p>
+              }
+
+              @if (durationError()) {
+                <p
+                  class="field-error"
+                  role="alert"
+                  data-testid="video-duration-error"
+                >
+                  {{ durationError() }}
+                </p>
+
+                <button
+                  type="button"
+                  class="secondary"
+                  [disabled]="busy() || detectingDuration()"
+                  (click)="retryDurationDetection()"
+                  data-testid="retry-video-duration"
+                >
+                  Réessayer la détection
+                </button>
+              }
+
+              @if (serverErrors()['durationSeconds']) {
+                <p class="field-error" role="alert">
+                  {{ serverErrors()['durationSeconds'] }}
+                </p>
+              }
+            </div>
           </div>
 
           <div class="field">
@@ -330,14 +375,20 @@
             <button
               id="save-video"
               type="submit"
-              [disabled]="busy() || form.invalid"
+              [disabled]="
+                busy() ||
+                form.invalid ||
+                !hasDetectedDuration()
+              "
             >
               {{
                 working()
                   ? 'Enregistrement…'
-                  : editingId()
-                    ? 'Enregistrer'
-                    : 'Ajouter la vidéo'
+                  : detectingDuration()
+                    ? 'Détection de la durée…'
+                    : editingId()
+                      ? 'Enregistrer'
+                      : 'Ajouter la vidéo'
               }}
             </button>
           </footer>

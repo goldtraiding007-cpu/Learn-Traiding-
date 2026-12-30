@@ -1,0 +1,211 @@
+<section
+  class="next-formations-panel"
+  aria-labelledby="next-formations-title"
+>
+  <header class="section-header">
+    <h2 id="next-formations-title">
+      Formations suivantes
+    </h2>
+
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="loading()"
+      (click)="load()"
+      data-testid="refresh-next-formations"
+    >
+      Actualiser les accès
+    </button>
+  </header>
+
+  @if (notification()) {
+    <div
+      class="message success notification"
+      role="status"
+      data-testid="next-level-notification"
+    >
+      <p>{{ notification() }}</p>
+
+      <button
+        type="button"
+        class="dismiss-button"
+        aria-label="Fermer la notification"
+        (click)="dismissNotification()"
+      >
+        ×
+      </button>
+    </div>
+  }
+
+  @if (error()) {
+    <p
+      class="message error"
+      role="alert"
+      data-testid="next-formations-error"
+    >
+      {{ error() }}
+    </p>
+
+    @if (data()) {
+      <p class="help">
+        Les informations affichées correspondent
+        au dernier chargement réussi.
+        Actualise les accès avant d’ouvrir une formation.
+      </p>
+    }
+  }
+
+  @if (loading()) {
+    <p class="help" role="status">
+      Vérification des accès…
+    </p>
+  }
+
+  @if (data(); as result) {
+    @if (result.completed) {
+      <p class="validation-message">
+        Cette formation est validée.
+
+        @if (result.completedAt) {
+          <span>
+            Première validation :
+            {{ result.completedAt | date:'dd/MM/yyyy HH:mm' }}.
+          </span>
+        }
+      </p>
+    } @else {
+      <p class="help">
+        Termine cette formation pour satisfaire
+        les prérequis qui en dépendent.
+      </p>
+    }
+
+    <div class="next-formations-list">
+      @for (
+        formation of result.nextFormations;
+        track formation.formationId
+      ) {
+        <article
+          class="next-formation-card"
+          [attr.data-next-formation-id]="formation.formationId"
+        >
+          <div class="formation-heading">
+            <div>
+              <span class="level-label">
+                {{ formation.level }}
+              </span>
+
+              <h3 data-testid="next-formation-title">
+                {{ formation.title }}
+              </h3>
+            </div>
+
+            <span
+              class="badge"
+              [class.accessible]="
+                formation.access.status === 'ACCESSIBLE'
+              "
+              [class.locked]="
+                formation.access.status === 'LOCKED'
+              "
+              [class.expired]="
+                formation.access.status === 'EXPIRED'
+              "
+              data-testid="next-formation-status"
+            >
+              {{ statusLabel(formation.access.status) }}
+            </span>
+          </div>
+
+          <p
+            class="access-reason"
+            data-testid="next-formation-reason"
+          >
+            {{ formation.access.reason }}
+          </p>
+
+          @if (
+            formation.access.status === 'LOCKED' &&
+            formation.access.missingPrerequisites.length > 0
+          ) {
+            <div class="prerequisites">
+              <p>Prérequis à terminer :</p>
+
+              <ul>
+                @for (
+                  prerequisite of formation.access.missingPrerequisites;
+                  track prerequisite.id
+                ) {
+                  <li>
+                    {{ prerequisite.title }}
+                    — {{ prerequisite.level }}
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+
+          @if (formation.access.expiresAt) {
+            <p class="help">
+              Échéance du droit :
+              {{
+                formation.access.expiresAt
+                  | date:'dd/MM/yyyy HH:mm'
+              }}.
+            </p>
+          }
+
+          <div class="formation-actions">
+            @if (
+              formation.access.accessible &&
+              !loading() &&
+              !error()
+            ) {
+              <a
+                class="button-link"
+                [routerLink]="[
+                  '/client/formations',
+                  formation.formationId,
+                  'learn'
+                ]"
+                data-testid="open-next-formation"
+              >
+                Accéder à la formation
+              </a>
+            } @else {
+              <button
+                type="button"
+                disabled
+                data-testid="next-formation-disabled"
+              >
+                @if (loading()) {
+                  Vérification en cours…
+                } @else if (error()) {
+                  Actualisation nécessaire
+                } @else {
+                  Accès indisponible
+                }
+              </button>
+            }
+          </div>
+        </article>
+      } @empty {
+        <p class="empty-message">
+          Aucune formation suivante ne t’est actuellement
+          attribuée pour ce parcours.
+        </p>
+      }
+    </div>
+
+    <footer class="panel-footer">
+      <p class="help">
+        État des accès au
+        {{ result.evaluatedAt | date:'dd/MM/yyyy HH:mm:ss' }}.
+      </p>
+
+      <a routerLink="/client/formations">
+        Consulter toutes mes formations
+      </a>
+    </footer>
+  }
+</section>
